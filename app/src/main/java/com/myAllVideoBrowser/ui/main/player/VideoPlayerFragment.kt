@@ -6,7 +6,9 @@ import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Bundle
+import android.view.GestureDetector
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
@@ -52,6 +54,7 @@ class VideoPlayerFragment : BaseFragment() {
         const val VIDEO_URL = "video_url"
         const val VIDEO_HEADERS = "video_headers"
         const val VIDEO_NAME = "video_name"
+        private const val SEEK_INCREMENT_MS = 5_000L
         private const val PREVIOUS_ORIENTATION = "previous_orientation"
     }
 
@@ -135,6 +138,8 @@ class VideoPlayerFragment : BaseFragment() {
         player = ExoPlayer.Builder(requireContext())
             .setRenderersFactory(createRenderFactory())
             .setMediaSourceFactory(mediaFactory)
+            .setSeekBackIncrementMs(SEEK_INCREMENT_MS)
+            .setSeekForwardIncrementMs(SEEK_INCREMENT_MS)
             .build()
 
         val currentBinding: PlayerBindingView = dataBinding
@@ -188,6 +193,7 @@ class VideoPlayerFragment : BaseFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         applyPlayerInsets()
+        setupSeekGestures()
         dataBinding.videoView.setFullscreenButtonClickListener(::applyFullscreen)
         if (savedInstanceState?.containsKey(PREVIOUS_ORIENTATION) == true) {
             previousOrientation = savedInstanceState.getInt(PREVIOUS_ORIENTATION)
@@ -203,6 +209,35 @@ class VideoPlayerFragment : BaseFragment() {
         handlePlayerEvents()
         videoPlayerViewModel.start()
         getActivity(context)?.let { appUtil.hideSystemUI(it.window, dataBinding.root) }
+    }
+
+    private fun setupSeekGestures() {
+        val videoView = dataBinding.videoView
+        val gestures = object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent) = true
+
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                if (videoView.isAttachedToWindow) videoView.performClick()
+                return true
+            }
+
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                val current = videoView.player ?: return false
+                if (e.x < videoView.width / 2f) {
+                    if (current.isCommandAvailable(Player.COMMAND_SEEK_BACK)) current.seekBack()
+                } else {
+                    if (current.isCommandAvailable(Player.COMMAND_SEEK_FORWARD)) current.seekForward()
+                }
+                return true
+            }
+        }
+        val detector = GestureDetector(videoView.context, gestures)
+        detector.setIsLongpressEnabled(false)
+        // Let child buttons and the timeline handle their own touches before the video surface.
+        videoView.setOnTouchListener { _, event ->
+            detector.onTouchEvent(event)
+            true
+        }
     }
 
     private fun applyPlayerInsets() {
