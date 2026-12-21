@@ -17,6 +17,20 @@ import org.json.JSONObject
 import java.util.*
 import kotlin.text.lowercase
 
+// Use an independent process ID so leaving a page cannot cancel a download.
+class DetectionProcess {
+    val id = "detect-" + UUID.randomUUID()
+    @Volatile var cancelled = false
+        private set
+
+    fun cancel() {
+        cancelled = true
+        java.util.concurrent.ForkJoinPool.commonPool().execute {
+            runCatching { YoutubeDL.getInstance().destroyProcessById(id) }
+        }
+    }
+}
+
 interface VideoService {
     fun getVideoInfo(
         url: Request,
@@ -83,6 +97,8 @@ open class VideoServiceLocal(
         val request = YoutubeDLRequest(originalUrl)
 
         request.addOption("--dump-json")
+        request.addOption("--no-playlist")
+        request.addOption("--socket-timeout", "12")
 
         url.headers.forEach { (name, value) ->
             if (!name.equals(COOKIE_HEADER, ignoreCase = true)) {
@@ -98,7 +114,9 @@ open class VideoServiceLocal(
         val tmpCookieFile = CookieUtils.addCookiesToRequest(originalUrl, request)
 
         try {
-            val response = YoutubeDL.getInstance().execute(request)
+            val process = url.tag(DetectionProcess::class.java)
+            if (process?.cancelled == true) throw java.util.concurrent.CancellationException()
+            val response = YoutubeDL.getInstance().execute(request, process?.id)
             val jsonStr = response.out
 
             val json = JSONObject(jsonStr)
@@ -179,7 +197,9 @@ open class VideoServiceLocal(
                     thumbnail = videoThumbnail
                     duration = videoDuration * 1000 // Convert to millis
                     this.originalUrl = originalUrl
-                    downloadUrls = if (isM3u8OrMpd) emptyList() else listOf(url)
+                    downloadUrls = if (isM3u8OrMpd) emptyList() else listOf(
+                        url.newBuilder().tag(DetectionProcess::class.java, null).build()
+                    )
                     isRegularDownload = false
                     isLive = isLiveStream
                 }

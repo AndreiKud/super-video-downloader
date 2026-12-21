@@ -2,9 +2,11 @@ package com.myAllVideoBrowser.data.repository
 
 import androidx.annotation.VisibleForTesting
 import com.myAllVideoBrowser.data.local.room.entity.VideoInfo
+import com.myAllVideoBrowser.data.remote.service.DetectionProcess
 import com.myAllVideoBrowser.di.qualifier.LocalData
 import com.myAllVideoBrowser.di.qualifier.RemoteData
 import okhttp3.Request
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -45,8 +47,8 @@ class VideoRepositoryImpl @Inject constructor(
 ) : VideoRepository {
 
     @VisibleForTesting
-    internal var cachedVideos: MutableMap<String, VideoInfo> = mutableMapOf()
-    internal var cachedVideosFfmpeg: MutableMap<String, VideoInfo> = mutableMapOf()
+    internal var cachedVideos: MutableMap<String, VideoInfo> = ConcurrentHashMap()
+    internal var cachedVideosFfmpeg: MutableMap<String, VideoInfo> = ConcurrentHashMap()
 
     override fun getVideoInfoBySuperXDetector(
         url: Request,
@@ -64,6 +66,10 @@ class VideoRepositoryImpl @Inject constructor(
         isM3u8OrMpd: Boolean,
         isAudioCheck: Boolean
     ): VideoInfo? {
+        // The tab owns deduplication. Reusing an old page can resurrect expired signed URLs.
+        if (url.tag(DetectionProcess::class.java) != null) {
+            return remoteDataSource.getVideoInfo(url, isM3u8OrMpd, isAudioCheck)
+        }
         cachedVideos[url.url.toString()]?.let { return it }
 
         return getAndCacheRemoteVideo(url, isM3u8OrMpd, isAudioCheck)
@@ -101,7 +107,7 @@ class VideoRepositoryImpl @Inject constructor(
         isAudioCheck: Boolean
     ): VideoInfo? {
         val videoInfo = remoteDataSource.getVideoInfoBySuperXDetector(url, isM3u8, isMpd, isAudioCheck)
-        if (videoInfo != null) {
+        if (videoInfo != null && videoInfo.formats.allFormats().isNotEmpty()) {
             videoInfo.originalUrl = url.url.toString()
             cachedVideosFfmpeg[videoInfo.originalUrl] = videoInfo
 
@@ -116,7 +122,7 @@ class VideoRepositoryImpl @Inject constructor(
         isAudioCheck: Boolean
     ): VideoInfo? {
         val videoInfo = remoteDataSource.getVideoInfo(url, isM3u8OrMpd, isAudioCheck)
-        if (videoInfo != null) {
+        if (videoInfo != null && videoInfo.formats.allFormats().isNotEmpty()) {
             videoInfo.originalUrl = url.url.toString()
             cachedVideos[videoInfo.originalUrl] = videoInfo
 
