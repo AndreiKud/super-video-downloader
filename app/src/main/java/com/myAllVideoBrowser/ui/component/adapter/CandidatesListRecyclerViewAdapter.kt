@@ -139,23 +139,18 @@ class CandidatesListRecyclerViewAdapter(
     private fun DownloadCandidateItemBinding.showQuality(format: VideoFormatEntity, position: Int) {
         val context = root.context
         val duration = format.duration?.takeIf { it > 0 } ?: downloadCandidates.duration
-        val height = format.reportedHeight()
-        val estimate = if (height == null) {
-            format.estimatedHeight(duration, uniqueUrl = addressCounts[format.streamAddress()] == 1)
-        } else null
+        val height = format.reportedHeight() ?: format.estimatedHeight(
+            duration, uniqueUrl = addressCounts[format.streamAddress()] == 1
+        )
         val label = when {
             format.vcodec == "none" -> context.getString(R.string.quality_audio)
             height != null -> "${height}p"
-            estimate != null -> "≈${estimate}p"
             format.width > 0 -> "${format.width}×?"
             else -> context.getString(R.string.quality_variant, position + 1)
         }
         tvTitle.text = label
         downloadCandidate = label
         val details = listOfNotNull(
-            if (estimate != null && formats.size > 1) {
-                context.getString(R.string.quality_variant, position + 1)
-            } else null,
             format.vcodec.knownValue(),
             format.acodec.knownValue(),
             when {
