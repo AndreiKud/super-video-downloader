@@ -85,7 +85,7 @@ class MediaProbe @Inject constructor(private val proxy: OkHttpProxyClient) {
             .also(onCall).execute().use(::inspect)
     }
 
-    private fun newCall(request: Request): Call {
+    internal fun newCall(request: Request, range: String? = null): Call {
         // Never forward a WebView cookie to a different origin on a redirect.
         val client = proxy.getProxyOkHttpClient().newBuilder()
             .cookieJar(CookieJar.NO_COOKIES)
@@ -103,7 +103,8 @@ class MediaProbe @Inject constructor(private val proxy: OkHttpProxyClient) {
             .removeHeader("If-Range")
             .apply {
                 // A range copied from a seek can start in the middle of a file.
-                if (request.header("Range") != null) header("Range", "bytes=0-")
+                if (range != null) header("Range", range)
+                else if (request.header("Range") != null) header("Range", "bytes=0-")
             }
             .removeHeader("Accept-Encoding").build())
     }

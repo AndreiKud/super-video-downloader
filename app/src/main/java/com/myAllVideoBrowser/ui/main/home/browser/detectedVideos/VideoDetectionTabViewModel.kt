@@ -7,6 +7,8 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import androidx.webkit.WebViewFeature
 import com.myAllVideoBrowser.R
+import com.myAllVideoBrowser.data.local.room.entity.VideFormatEntityList
+import com.myAllVideoBrowser.data.local.room.entity.VideoFormatEntity
 import com.myAllVideoBrowser.data.local.room.entity.VideoInfo
 import com.myAllVideoBrowser.data.remote.service.DetectionProcess
 import com.myAllVideoBrowser.data.repository.VideoRepository
@@ -18,9 +20,13 @@ import com.myAllVideoBrowser.ui.main.settings.SettingsViewModel
 import com.myAllVideoBrowser.util.DetectionLogger
 import com.myAllVideoBrowser.util.SingleLiveEvent
 import com.myAllVideoBrowser.util.get
+import com.myAllVideoBrowser.util.knownValue
+import com.myAllVideoBrowser.util.reportedHeight
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -35,6 +41,7 @@ import javax.inject.Inject
 
 class VideoDetectionTabViewModel @Inject constructor(
     private val videoRepository: VideoRepository,
+    private val trackProbe: VideoTrackProbe,
     private val probe: MediaProbe
 ) : BaseViewModel() {
     companion object {
@@ -44,6 +51,7 @@ class VideoDetectionTabViewModel @Inject constructor(
         private val playlists = Dispatchers.IO.limitedParallelism(2)
         private val resources = Dispatchers.IO.limitedParallelism(4)
         private val media = Dispatchers.IO.limitedParallelism(4)
+        private val metadata = Dispatchers.IO.limitedParallelism(2)
     }
 
     var webTabModel: WebTabViewModel? = null
@@ -69,6 +77,7 @@ class VideoDetectionTabViewModel @Inject constructor(
 
     private data class Check(val job: Job, val visible: Boolean)
     private val checks = mutableMapOf<String, Check>()
+    private val trackDetails = mutableMapOf<String, Deferred<VideoFormatEntity?>>()
     private val resolved = linkedSetOf<String>()
     @Volatile private var generation = 0L
     @Volatile private var pageUrl = ""
@@ -82,7 +91,25 @@ class VideoDetectionTabViewModel @Inject constructor(
         checks.clear()
         resolved.clear()
         pending.forEach { it.job.cancel() }
+        trackDetails.values.forEach { it.cancel() }
+        trackDetails.clear()
         updateButton()
+    }
+
+    suspend fun resolveTrack(video: VideoInfo, format: VideoFormatEntity): VideoFormatEntity? {
+        if (_detectedVideosList.value.orEmpty().none { it.id == video.id }) return null
+        return trackDetails.getOrPut(format.id) {
+            viewModelScope.async(metadata) {
+                try {
+                    withTimeoutOrNull(6_000) { trackProbe.inspect(format, video.originalUrl) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // A partial or inaccessible stream still has a useful bitrate estimate.
+                    null
+                }
+            }
+        }.await()
     }
 
     private fun updateButton() {
@@ -301,32 +328,60 @@ class VideoDetectionTabViewModel @Inject constructor(
         return found
     }
 
+    private fun VideoFormatEntity.streamUrl() = videoOnlyUrl.knownValue() ?: url.knownValue()
+
+    private fun enrichFormats(
+        original: List<VideoFormatEntity>, extra: List<VideoFormatEntity>
+    ): List<VideoFormatEntity> {
+        // A shared master URL is ambiguous. Only transfer metadata for a unique rendition.
+        val groups = extra.groupBy { it.streamUrl() }
+        val occurrences = original.groupingBy { it.streamUrl() }.eachCount()
+        return original.map { format ->
+            val url = format.streamUrl() ?: return@map format
+            if (occurrences[url] != 1) return@map format
+            val match = groups[url]?.singleOrNull() ?: return@map format
+            if (match.vcodec == "none" || format.vcodec == "none") return@map format
+            format.copy(
+                height = format.height.takeIf { it > 0 } ?: match.reportedHeight() ?: format.height,
+                width = format.width.takeIf { it > 0 } ?: match.width,
+                vcodec = format.vcodec.knownValue() ?: match.vcodec.knownValue() ?: format.vcodec,
+                acodec = format.acodec ?: match.acodec.knownValue(),
+                bitrate = format.bitrate?.takeIf { it > 0 } ?: match.bitrate,
+                tbr = format.tbr.takeIf { it > 0 } ?: match.tbr,
+                fps = format.fps.takeIf { it > 0 } ?: match.fps
+            )
+        }
+    }
+
     private suspend fun publish(info: VideoInfo?): Boolean {
         currentCoroutineContext().ensureActive()
         if (info == null || info.id.isBlank() || info.formats.allFormats().isEmpty()) return false
         val videos = _detectedVideosList.value.orEmpty().toMutableList()
         val incoming = info.formats.allFormats()
-        val urls = incoming.mapNotNull { it.url?.takeIf(String::isNotBlank) }.toSet()
+        val urls = incoming.mapNotNull { it.streamUrl() }.toSet()
         val children = incoming.flatMap { listOfNotNull(it.videoOnlyUrl, it.audioOnlyUrl) }.toSet()
         val previous = videos.firstOrNull { old ->
             !old.isRegularDownload && !info.isRegularDownload &&
                 old.originalUrl.isNotBlank() && old.originalUrl == info.originalUrl
         } ?: videos.firstOrNull { old ->
-            old.originalUrl in children || old.formats.allFormats().any { it.url in urls }
+            old.originalUrl in children || old.formats.allFormats().any { it.streamUrl() in urls }
         }
         if (previous != null) {
             val oldFormats = previous.formats.allFormats()
             val upgrade = incoming.size > oldFormats.size || previous.originalUrl in children
             val betterMetadata = (info.duration > 0 && previous.duration == 0L) ||
                 (info.isLive && !previous.isLive)
-            if (!upgrade && !betterMetadata) return true
+            val merged = if (upgrade) enrichFormats(incoming, oldFormats)
+                else enrichFormats(oldFormats, incoming)
+            if (!upgrade && !betterMetadata && merged == oldFormats) return true
             // A format ID belongs to one downloader. Keep an open selection usable.
             if (upgrade && previous.id in _selectedFormats.value.orEmpty()) {
-                videos.add(info.copy())
+                videos.add(info.copy(formats = VideFormatEntityList(merged)))
             } else {
                 val candidate = if (upgrade) info else previous
                 videos[videos.indexOf(previous)] = candidate.copy(
                     id = previous.id, timestamp = previous.timestamp, title = previous.title,
+                    formats = VideFormatEntityList(merged),
                     isAudioOnlyExtract = previous.isAudioOnlyExtract,
                     duration = maxOf(previous.duration, info.duration),
                     isLive = previous.isLive || info.isLive
