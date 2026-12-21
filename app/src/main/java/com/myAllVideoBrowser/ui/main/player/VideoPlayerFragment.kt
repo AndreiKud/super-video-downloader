@@ -3,13 +3,14 @@ package com.myAllVideoBrowser.ui.main.player
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Bundle
-import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
+import androidx.activity.addCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -30,7 +31,6 @@ import androidx.media3.exoplayer.RenderersFactory
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.databinding.ViewDataBinding
-import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView.SHOW_BUFFERING_ALWAYS
 import com.myAllVideoBrowser.databinding.FragmentPlayerBinding
 import com.myAllVideoBrowser.ui.main.base.BaseFragment
@@ -52,6 +52,7 @@ class VideoPlayerFragment : BaseFragment() {
         const val VIDEO_URL = "video_url"
         const val VIDEO_HEADERS = "video_headers"
         const val VIDEO_NAME = "video_name"
+        private const val PREVIOUS_ORIENTATION = "previous_orientation"
     }
 
     @Inject
@@ -72,7 +73,7 @@ class VideoPlayerFragment : BaseFragment() {
 
     private lateinit var dataBinding: PlayerBindingView
     private var rawBinding: ViewDataBinding? = null
-    private var isStretched = false
+    private var previousOrientation: Int? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -150,9 +151,6 @@ class VideoPlayerFragment : BaseFragment() {
             currentBinding.toolbar.setNavigationOnClickListener(navigationIconClickListener)
             currentBinding.videoView.player = player
             currentBinding.videoView.setShowBuffering(SHOW_BUFFERING_ALWAYS)
-            currentBinding.videoView.setFullscreenButtonClickListener {
-                toggleStretchMode()
-            }
 
             player?.addListener(object : Player.Listener {
                 override fun onPlaybackStateChanged(playbackState: Int) {
@@ -200,7 +198,18 @@ class VideoPlayerFragment : BaseFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         applyPlayerInsets()
-        handleBackPressed()
+        dataBinding.videoView.setFullscreenButtonClickListener(::applyFullscreen)
+        if (savedInstanceState?.containsKey(PREVIOUS_ORIENTATION) == true) {
+            previousOrientation = savedInstanceState.getInt(PREVIOUS_ORIENTATION)
+        }
+        if (previousOrientation != null) dataBinding.videoView.setFullscreenButtonState(true)
+        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner) {
+            if (previousOrientation != null) {
+                dataBinding.videoView.setFullscreenButtonState(false)
+            } else {
+                handleClose()
+            }
+        }
         handlePlayerEvents()
         videoPlayerViewModel.start()
         getActivity(context)?.let { appUtil.hideSystemUI(it.window, dataBinding.root) }
@@ -283,15 +292,9 @@ class VideoPlayerFragment : BaseFragment() {
         return DefaultMediaSourceFactory(requireContext()).setDataSourceFactory(dataSourceFactory)
     }
 
-    private fun handleBackPressed() {
-        this.view?.isFocusableInTouchMode = true
-        this.view?.requestFocus()
-        this.view?.setOnKeyListener { _, keyCode, _ ->
-            if (keyCode == KeyEvent.KEYCODE_BACK) {
-                handleClose()
-                true
-            } else false
-        }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        previousOrientation?.let { outState.putInt(PREVIOUS_ORIENTATION, it) }
     }
 
     private fun handleClose() {
@@ -299,15 +302,17 @@ class VideoPlayerFragment : BaseFragment() {
         activity?.finish()
     }
 
-    private fun toggleStretchMode() {
-        isStretched = !isStretched
-
-        if (isStretched) {
-            dataBinding.videoView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+    private fun applyFullscreen(fullscreen: Boolean) {
+        val host = requireActivity()
+        if (fullscreen) {
+            if (previousOrientation == null) previousOrientation = host.requestedOrientation
             dataBinding.toolbar.visibility = View.GONE
+            host.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         } else {
-            dataBinding.videoView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+            val orientation = previousOrientation ?: return
+            previousOrientation = null
             dataBinding.toolbar.visibility = View.VISIBLE
+            host.requestedOrientation = orientation
         }
     }
 }
