@@ -11,10 +11,13 @@ import android.view.inputmethod.EditorInfo
 import android.widget.Toast
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import androidx.lifecycle.ViewModelProvider
+import androidx.recyclerview.widget.RecyclerView
 import com.myAllVideoBrowser.R
 import com.myAllVideoBrowser.data.local.model.Suggestion
 import com.myAllVideoBrowser.databinding.FragmentBrowserHomeBinding
+import com.myAllVideoBrowser.ui.component.adapter.BookmarksAdapter
 import com.myAllVideoBrowser.ui.component.adapter.SuggestionAdapter
 import com.myAllVideoBrowser.ui.component.adapter.SuggestionListener
 import com.myAllVideoBrowser.ui.main.home.MainViewModel
@@ -96,6 +99,16 @@ class BrowserHomeFragment : BaseWebTabFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+
+        val bookmarks = BookmarksAdapter(mutableListOf()) { _, bookmark ->
+            submitInput(bookmark.link)
+        }
+        bookmarks.stateRestorationPolicy = RecyclerView.Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY
+        binding.homeBookmarks.adapter = bookmarks
+        mainViewModel.bookmarksList.observe(viewLifecycleOwner) { pages ->
+            binding.homeBookmarksTitle.isVisible = pages.isNotEmpty()
+            bookmarks.setData(pages.toMutableList())
+        }
 
         handleFirstStartGuide()
 

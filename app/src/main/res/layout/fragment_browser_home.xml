@@ -76,11 +76,9 @@
             android:onClick="@{() -> viewModel.changeSearchFocus(true)}"
             android:text="@{viewModel.searchTextInput}"
             app:items="@{viewModel.listSuggestions}"
-            app:layout_constraintBottom_toTopOf="@+id/home_actions"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@+id/appBarLayout"
-            app:layout_constraintVertical_chainStyle="packed"
             app:layout_constraintWidth_max="500dp" />
 
         <LinearLayout
@@ -89,7 +87,6 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:orientation="horizontal"
-            app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="@id/home_et_search"
             app:layout_constraintStart_toStartOf="@id/home_et_search"
             app:layout_constraintTop_toBottomOf="@id/home_et_search"
@@ -117,6 +114,39 @@
                 android:text="@string/go" />
 
         </LinearLayout>
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/home_bookmarks_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:accessibilityHeading="true"
+            android:text="@string/bookmarks_list"
+            android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+            android:textColor="?attr/colorOnSurface"
+            android:visibility="gone"
+            app:layout_constraintEnd_toEndOf="@id/home_et_search"
+            app:layout_constraintStart_toStartOf="@id/home_et_search"
+            app:layout_constraintTop_toBottomOf="@id/home_actions"
+            tools:visibility="visible" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/home_bookmarks"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_marginStart="12dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginEnd="12dp"
+            android:clipToPadding="false"
+            android:paddingBottom="16dp"
+            android:scrollbars="vertical"
+            app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/home_bookmarks_title"
+            app:layout_constraintWidth_max="524dp"
+            tools:listitem="@layout/item_bookmark" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 

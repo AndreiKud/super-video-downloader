@@ -15,12 +15,12 @@ import com.myAllVideoBrowser.databinding.ItemBookmarkBinding
 import com.myAllVideoBrowser.util.ContextUtils
 import java.util.Collections
 
-interface BookmarksListener {
+fun interface BookmarksListener {
     fun onBookmarkOpenClicked(view: View, bookmarkItem: PageInfo)
 
-    fun onBookmarkMove(bookmarks: MutableList<PageInfo>)
+    fun onBookmarkMove(bookmarks: MutableList<PageInfo>) = Unit
 
-    fun onBookmarkDelete(bookmarks: MutableList<PageInfo>, position: Int)
+    fun onBookmarkDelete(bookmarks: MutableList<PageInfo>, position: Int) = Unit
 }
 
 interface ItemTouchHelperAdapter {
