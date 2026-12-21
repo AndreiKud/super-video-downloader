@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 import okhttp3.OkHttp
 import org.conscrypt.Conscrypt
 import java.io.File
+import java.security.MessageDigest
 import java.security.Security
 import javax.inject.Inject
 
@@ -40,6 +41,9 @@ import javax.inject.Inject
 open class DLApplication : DaggerApplication(), Configuration.Provider {
     companion object {
         const val DEBUG_TAG: String = "YOUTUBE_DL_DEBUG_TAG"
+
+        // Pin res/raw/ytdlp to the official 2026.12.12 release, including on existing installs.
+        private const val YTDLP_SHA256 = "64dc23fcd1838b1c085d20b4e60c63add7d8847f93348f58f28dc91ddf9a07cf"
     }
 
     @Inject
@@ -56,8 +60,6 @@ open class DLApplication : DaggerApplication(), Configuration.Provider {
 
     @Inject
     lateinit var adBlockEngine: AdBlockEngine
-
-    private var isYoutubeDLInitialized = false
 
     var isWebViewAvailable = true
         private set
@@ -133,9 +135,6 @@ open class DLApplication : DaggerApplication(), Configuration.Provider {
             }
 
             initializeYoutubeDl()
-            if (isYoutubeDLInitialized) {
-                updateYoutubeDL()
-            }
 
             startProxyWorker()
 
@@ -188,31 +187,47 @@ open class DLApplication : DaggerApplication(), Configuration.Provider {
 
     private fun initializeYoutubeDl() {
         try {
+            installBundledYtDlp()
             YoutubeDL.getInstance().init(this)
             FFmpeg.getInstance().init(this)
-            isYoutubeDLInitialized = true
             AppLogger.i("YoutubeDL and FFmpeg initialized successfully")
         } catch (e: YoutubeDLException) {
-            isYoutubeDLInitialized = false
             AppLogger.e("failed to initialize youtubedl-android: ${e.message}")
         } catch (e: Exception) {
-            isYoutubeDLInitialized = false
             AppLogger.e("unexpected error during youtubedl-android init: ${e.message}")
         }
     }
 
-    private fun updateYoutubeDL() {
-        if (!isYoutubeDLInitialized) {
-            AppLogger.w("Skipping updateYoutubeDL: instance not initialized")
-            return
-        }
+    private fun installBundledYtDlp() {
+        // The library extracts its resource only if no previous yt-dlp installation exists.
+        val directory = noBackupFilesDir.resolve(YoutubeDL.baseName).resolve(YoutubeDL.ytdlpDirName)
+        val executable = directory.resolve(YoutubeDL.ytdlpBin)
+        if (executable.isFile && executable.sha256() == YTDLP_SHA256) return
+
+        check(directory.isDirectory || directory.mkdirs()) { "Cannot create yt-dlp directory" }
+        val temp = File.createTempFile("yt-dlp-", ".tmp", directory)
         try {
-            val status = YoutubeDL.getInstance()
-                .updateYoutubeDL(this, YoutubeDL.UpdateChannel._MASTER)
-            AppLogger.d("UPDATE_STATUS MASTER: $status")
-        } catch (e: Throwable) {
-            AppLogger.e("Failed to update YoutubeDL: ${e.message}")
+            resources.openRawResource(R.raw.ytdlp).use { input ->
+                temp.outputStream().use { output -> input.copyTo(output) }
+            }
+            check(temp.sha256() == YTDLP_SHA256) { "Unexpected bundled yt-dlp checksum" }
+            check(temp.renameTo(executable)) { "Cannot replace yt-dlp" }
+        } finally {
+            temp.delete()
         }
+    }
+
+    private fun File.sha256(): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        inputStream().use { input ->
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            while (true) {
+                val count = input.read(buffer)
+                if (count == -1) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().toHexString()
     }
 
     fun startProxyWorker() {
