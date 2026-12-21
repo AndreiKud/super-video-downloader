@@ -31,7 +31,7 @@ import androidx.media3.exoplayer.RenderersFactory
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.databinding.ViewDataBinding
-import androidx.media3.ui.PlayerView.SHOW_BUFFERING_ALWAYS
+import androidx.media3.ui.PlayerView.SHOW_BUFFERING_WHEN_PLAYING
 import com.myAllVideoBrowser.databinding.FragmentPlayerBinding
 import com.myAllVideoBrowser.ui.main.base.BaseFragment
 import com.myAllVideoBrowser.databinding.FragmentPlayerButtonsBottomNoShadowBinding
@@ -150,19 +150,9 @@ class VideoPlayerFragment : BaseFragment() {
             }
             currentBinding.toolbar.setNavigationOnClickListener(navigationIconClickListener)
             currentBinding.videoView.player = player
-            currentBinding.videoView.setShowBuffering(SHOW_BUFFERING_ALWAYS)
+            currentBinding.videoView.setShowBuffering(SHOW_BUFFERING_WHEN_PLAYING)
 
             player?.addListener(object : Player.Listener {
-                override fun onPlaybackStateChanged(playbackState: Int) {
-                    if (playbackState == Player.STATE_READY && player?.playWhenReady == true) {
-                        currentBinding.loadingBar.visibility = View.GONE
-                    } else if (playbackState == Player.STATE_ENDED || playbackState == Player.STATE_IDLE) {
-                        currentBinding.loadingBar.visibility = View.GONE
-                    } else {
-                        currentBinding.loadingBar.visibility = View.VISIBLE
-                    }
-                }
-
                 override fun onPlayerError(error: PlaybackException) {
                     if (videoPlayerViewModel.videoUrl.get().toString().startsWith("http")) {
                         AlertDialog.Builder(requireContext())
@@ -216,7 +206,9 @@ class VideoPlayerFragment : BaseFragment() {
     }
 
     private fun applyPlayerInsets() {
-        val controls = dataBinding.videoView.findViewById<View>(androidx.media3.ui.R.id.exo_controller)
+        val controls = dataBinding.videoView.findViewById<ViewGroup>(androidx.media3.ui.R.id.exo_controller)
+        // Media3 lays out the dim layer across the entire controller, including its padding.
+        controls?.clipToPadding = false
         ViewCompat.setOnApplyWindowInsetsListener(dataBinding.root) { _, insets ->
             // Transient system bars overlay immersive video without resizing the window.
             val safe = insets.getInsetsIgnoringVisibility(
@@ -225,9 +217,7 @@ class VideoPlayerFragment : BaseFragment() {
             dataBinding.toolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                 setMargins(safe.left, safe.top, safe.right, 0)
             }
-            controls?.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                setMargins(safe.left, safe.top, safe.right, safe.bottom)
-            }
+            controls?.setPadding(safe.left, safe.top, safe.right, safe.bottom)
             insets
         }
         ViewCompat.requestApplyInsets(dataBinding.root)
@@ -249,7 +239,10 @@ class VideoPlayerFragment : BaseFragment() {
     override fun onDestroyView() {
         getActivity(context)?.let { appUtil.showSystemUI(it.window, dataBinding.root) }
         videoPlayerViewModel.stop()
+        dataBinding.videoView.player = null
         player?.release()
+        player = null
+        rawBinding = null
         super.onDestroyView()
     }
 

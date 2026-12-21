@@ -5,8 +5,6 @@
 
     <data>
 
-        <import type="android.view.View" />
-
         <variable
             name="viewModel"
             type="com.myAllVideoBrowser.ui.main.player.VideoPlayerViewModel" />
@@ -21,28 +19,15 @@
         <androidx.media3.ui.PlayerView
             android:background="@android:color/transparent"
             android:id="@+id/video_view"
-            android:layout_centerInParent="true"
-            android:layout_gravity="center"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
             app:controller_layout_id="@layout/player_controller_bottom_no_shadow"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="@+id/toolbar"
+            app:layout_constraintTop_toTopOf="parent"
             app:show_timeout="0"
             app:use_controller="true" />
-
-        <ProgressBar
-            android:id="@+id/loading_bar"
-            android:visibility="visible"
-            android:contentDescription="@string/loading_image_view"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"/>
 
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
