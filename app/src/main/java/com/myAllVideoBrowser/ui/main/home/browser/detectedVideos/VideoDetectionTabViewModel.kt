@@ -398,7 +398,7 @@ open class VideoDetectionTabViewModel @Inject constructor(
                     DetectionLogger.log(
                         type, "REPLACE", existing.originalUrl, "WITH MASTER LIST"
                     )
-                    AppLogger.d("REPLACING single rendition with Master playlist for video: $newInfo")
+                    AppLogger.d("REPLACING single rendition with Master playlist for video: ${newInfo.id}")
                 } else if (!newInfo.isMaster && !existing.isMaster) {
                     val replaceUrl = newInfo.firstDownloadUrl ?: newInfo.originalUrl
                     val existingTimeStamp = existing.timestamp
@@ -409,7 +409,7 @@ open class VideoDetectionTabViewModel @Inject constructor(
                     nextSet.remove(existing)
                     isDuplicateFound = false
                     DetectionLogger.log(type, "REFRESH", replaceUrl)
-                    AppLogger.d("REFRESH DUPLICATED VIDEO INFO: $newInfo")
+                    AppLogger.d("REFRESH DUPLICATED VIDEO INFO: ${newInfo.id}")
                 } else if (newInfo.isMaster && existing.isMaster) {
                     val replaceUrl = newInfo.firstDownloadUrl ?: newInfo.originalUrl
                     val existingTimeStamp = existing.timestamp
@@ -420,13 +420,13 @@ open class VideoDetectionTabViewModel @Inject constructor(
                     nextSet.remove(existing)
                     isDuplicateFound = false
                     DetectionLogger.log(type, "REFRESH MASTER", replaceUrl)
-                    AppLogger.d("REFRESH DUPLICATED VIDEO INFO: $newInfo")
+                    AppLogger.d("REFRESH DUPLICATED VIDEO INFO: ${newInfo.id}")
                 }
             }
         }
 
         if (!isDuplicateFound) {
-            AppLogger.d("PUSHING $newInfo to list")
+            AppLogger.d("PUSHING ${newInfo.id} to list")
             nextSet.add(newInfo)
 
             val sortedList = nextSet.sortedBy { it.timestamp }.takeLast(MAX_DETECTED_COUNT)

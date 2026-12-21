@@ -326,7 +326,7 @@ class WebTabFragment : BaseWebTabFragment() {
         videoInfo: VideoInfo, format: String, isForce: Boolean
     ) {
         AppLogger.d(
-            "onPreviewVideo: ${videoInfo.formats}  $format"
+            "onPreviewVideo: ${videoInfo.id} $format"
         )
         // start your activity by passing the intent
         startActivity(
@@ -589,12 +589,12 @@ class WebTabFragment : BaseWebTabFragment() {
 
         workerEventProvider.getWorkerMP4Event().observe(viewLifecycleOwner) { state ->
             if (state is DownloadButtonStateCanDownload && state.info?.id?.isNotEmpty() == true) {
-                AppLogger.d("Worker MP4 event CanDownload: ${state.info}")
+                AppLogger.d("Worker MP4 event CanDownload: ${state.info.id}")
                 lifecycleScope.launch(Dispatchers.IO) {
                     videoDetectionTabViewModel.pushNewVideoInfoToAll(state.info)
                 }
             } else {
-                AppLogger.d("Worker MP4 event state: $state")
+                AppLogger.d("Worker MP4 event state: ${state?.javaClass?.simpleName}")
             }
         }
     }
@@ -951,7 +951,7 @@ class WebTabFragment : BaseWebTabFragment() {
 
             val requestHeaders = VideoUtils.parseRequestHeadersToMap(headersJson)
             val type = VideoUtils.parseInterceptorType(headersJson)
-            AppLogger.d("Video intercepted ($type): $url \n$requestHeaders\n$responseHeaders")
+            AppLogger.d("Video intercepted ($type)")
 
             videoDetectionTabViewModel.getVideoAudioInfoLocal(
                 url,

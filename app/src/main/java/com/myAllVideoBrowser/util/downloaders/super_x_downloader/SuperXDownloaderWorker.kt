@@ -1012,7 +1012,7 @@ class SuperXDownloaderWorker(appContext: Context, workerParams: WorkerParameters
                 try {
                     fixedHeaders["Cookie"] = String(Base64.decode(it, Base64.DEFAULT))
                 } catch (_: IllegalArgumentException) {
-                    AppLogger.e("SuperX: Failed to decode Base64 Cookie: $it")
+                    AppLogger.e("SuperX: Failed to decode Base64 Cookie")
                 }
             }
         }

@@ -51,7 +51,7 @@ open class VideoServiceLocal(
             "URL"
         }
         DetectionLogger.log("YOUTUBE-DLP $urlType", "START", url.url.toString())
-        AppLogger.d("Getting info url...:  $url  ${url.headers["Cookie"]}")
+        AppLogger.d("Getting video info for ${url.url.host}")
 
         var result: VideoInfoWrapper? = null
 

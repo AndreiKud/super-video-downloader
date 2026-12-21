@@ -294,7 +294,7 @@ class CustomRegularDownloaderWorker(appContext: Context, workerParams: WorkerPar
     }
 
     private fun startDownload(taskItem: VideoTaskItem, headers: Map<String, String>) {
-        AppLogger.d("Start download regular: $taskItem headers: $headers")
+        AppLogger.d("Start download regular: ${taskItem.mId}")
         val taskId = inputData.getString(GenericDownloader.Constants.TASK_ID_KEY) ?: run {
             failWork("CustomRegularDownloaderWorker: TASK_ID_KEY is missing")
             return
