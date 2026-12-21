@@ -11,6 +11,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.ViewModelProvider
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -196,10 +199,29 @@ class VideoPlayerFragment : BaseFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        applyPlayerInsets()
         handleBackPressed()
         handlePlayerEvents()
         videoPlayerViewModel.start()
         getActivity(context)?.let { appUtil.hideSystemUI(it.window, dataBinding.root) }
+    }
+
+    private fun applyPlayerInsets() {
+        val controls = dataBinding.videoView.findViewById<View>(androidx.media3.ui.R.id.exo_controller)
+        ViewCompat.setOnApplyWindowInsetsListener(dataBinding.root) { _, insets ->
+            // Transient system bars overlay immersive video without resizing the window.
+            val safe = insets.getInsetsIgnoringVisibility(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            dataBinding.toolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                setMargins(safe.left, safe.top, safe.right, 0)
+            }
+            controls?.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                setMargins(safe.left, safe.top, safe.right, safe.bottom)
+            }
+            insets
+        }
+        ViewCompat.requestApplyInsets(dataBinding.root)
     }
 
     private fun getActivity(context: Context?): Activity? {
