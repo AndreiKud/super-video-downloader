@@ -2,7 +2,8 @@ package com.myAllVideoBrowser.util.downloaders.youtubedl_downloader
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.net.Uri
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.util.Base64
 import androidx.core.net.toUri
 import androidx.work.WorkerParameters
@@ -21,7 +22,6 @@ import com.myAllVideoBrowser.util.FileUtil
 import com.myAllVideoBrowser.util.Memory
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
-import com.yausername.youtubedl_android.YoutubeDLResponse
 import io.reactivex.rxjava3.core.Observable
 import io.reactivex.rxjava3.disposables.Disposable
 import io.reactivex.rxjava3.schedulers.Schedulers
@@ -46,7 +46,6 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
     private var monitorProcessDisposable: Disposable? = null
     private var progressCached = 0
     private var requestedFormatInfo: String? = null
-    private var downloadJobDisposable: Disposable? = null
     private var cookieFile: File? = null
     private var lastTmpDirSize = 0L
 
@@ -62,7 +61,7 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
         action: String, task: VideoTaskItem, headers: Map<String, String>, isFileRemove: Boolean
     ) {
         val taskId = inputData.getString(GenericDownloader.Constants.TASK_ID_KEY)
-        if (taskId == null) {
+        if (taskId.isNullOrBlank()) {
             failWork("Missing download ID")
             return
         }
@@ -99,71 +98,62 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
     }
 
     private fun stopAndSave(task: VideoTaskItem) {
-        val taskId = inputData.getString(GenericDownloader.Constants.TASK_ID_KEY)
+        YoutubeDL.getInstance().destroyProcessById(task.mId)
+        val folder = fileUtil.tmpDir.resolve(task.mId)
+        // Live captures may still have the .part suffix. Never promote a fragment or sidecar.
+        val capture = folder.listFiles()?.singleOrNull {
+            it.isFile && it.length() > 0 && it.name.removeSuffix(".part")
+                .substringAfterLast('.').lowercase() in setOf("mp4", "ts", "mkv", "webm", "flv", "mov")
+        }
+        if (capture == null) {
+            failDownload(task, R.string.download_output_missing)
+            return
+        }
+        saveMedia(task, capture, "${task.title}.mp4")
+    }
 
-        if (taskId != null) {
-            YoutubeDL.getInstance().destroyProcessById(taskId)
+    private fun failDownload(task: VideoTaskItem, message: Int) {
+        task.taskState = VideoTaskState.ERROR
+        task.errorCode = 1
+        task.errorMessage = applicationContext.getString(message)
+        finishWork(task)
+    }
 
-            val partsFolder = fileUtil.tmpDir.resolve(taskId)
-            val firstPart = partsFolder.listFiles()?.firstOrNull()
+    private fun saveMedia(task: VideoTaskItem, source: File, name: String) {
+        val destination = File(fixFileName(fileUtil.folderDir.resolve(name).absolutePath, false))
+        val moved = try {
+            fileUtil.moveMedia(applicationContext, source.toUri(), destination.toUri())
+        } catch (_: Exception) {
+            false
+        }
+        if (!moved) {
+            failDownload(task, R.string.media_move_error)
+            return
+        }
+        task.fileName = destination.name
+        task.percent = 100F
+        task.taskState = VideoTaskState.SUCCESS
+        finishWork(task)
+    }
 
-            val dist = File(fileUtil.folderDir.absolutePath, "${task.title}.mp4")
-
-            if (firstPart != null && firstPart.exists()) {
-                try {
-                    val data = notificationsHelper.createNotificationBuilder(task.also {
-                        it.taskState =
-                            VideoTaskState.PREPARE
-                        it.lineInfo = "Saving...."
-                    })
-                    showLongRunningNotificationAsync(data.first, data.second)
-                    val moved =
-                        fileUtil.moveMedia(applicationContext, firstPart.toUri(), dist.toUri())
-                    if (moved) {
-                        task.also {
-                            it.taskState =
-                                VideoTaskState.SUCCESS
-                            it.lineInfo = applicationContext.getString(R.string.download_success)
-                        }
-                        finishWork(task)
-                    } else {
-                        task.also {
-                            it.taskState =
-                                VideoTaskState.ERROR
-                            it.lineInfo =
-                                "${applicationContext.getString(R.string.download_started)} ERROR while saving"
-                        }
-                        finishWork(task)
-                    }
-                } catch (e: Throwable) {
-                    finishWork(task.also { it.taskState = VideoTaskState.ERROR })
-                }
-            } else {
-                finishWork(task.also { it.taskState = VideoTaskState.ERROR })
-            }
+    private fun startDownload(task: VideoTaskItem, isContinue: Boolean = false) {
+        try {
+            prepareDownload(task, isContinue)
+        } catch (e: Exception) {
+            if (!getDone() && !isStopped) handleError(task, e)
         }
     }
 
-    @SuppressLint("CheckResult")
-    private fun startDownload(
-        task: VideoTaskItem, isContinue: Boolean = false
-    ) {
-        val taskId = inputData.getString(GenericDownloader.Constants.TASK_ID_KEY) ?: run {
-            failWork("YoutubeDlDownloaderWorker: TASK_ID_KEY is missing")
-            return
-        }
-
+    private fun prepareDownload(task: VideoTaskItem, isContinue: Boolean) {
+        val taskId = task.mId
         val vFormat = deserializeVideoFormat(taskId)
         val url = inputData.getString(GenericDownloader.Constants.ORIGIN_KEY)
         if (vFormat == null || url.isNullOrBlank()) {
-            finishWork(task.also {
-                it.taskState = VideoTaskState.ERROR
-                it.errorMessage = applicationContext.getString(R.string.download_metadata_error)
-            })
+            failDownload(task, R.string.download_metadata_error)
             return
         }
 
-        val taskTitle = task.title
+        val taskTitle = task.title.orEmpty().ifBlank { taskId }
 
         hideNotifications(taskId)
 
@@ -177,14 +167,15 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
             "${fileUtil.tmpDir}/$taskId"
         )
 
-        if (!tmpFile.exists()) {
-            tmpFile.mkdir()
+        if (!tmpFile.isDirectory && !tmpFile.mkdirs()) {
+            failDownload(task, R.string.media_move_error)
+            return
         }
 
         // Monitoring for LIVE stream downloading (youtubedlp doesn't show progress on live streams)
         monitorDownloadProcess(taskId, task)
 
-        configureYoutubedlRequest(request, vFormat, taskTitle, isContinue)
+        val audioOnly = configureYoutubedlRequest(request, vFormat, taskTitle, isContinue)
 
         val startInfo = requestedFormatInfo ?: applicationContext.getString(R.string.download_started)
         AppLogger.d("Starting yt-dlp download $taskId: $startInfo")
@@ -199,10 +190,9 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
             ),
             task.also { it.taskState = VideoTaskState.DOWNLOADING }).blockingFirst(Unit)
 
-        downloadJobDisposable?.dispose()
-
+        if (getDone() || isStopped) return
         if (fileUtil.isFreeSpaceAvailable()) {
-            startDownloadProcess(url, request, task, taskId)
+            startDownloadProcess(request, task, audioOnly)
         } else {
             finishWork(task.also {
                 task.mId = taskId
@@ -213,15 +203,16 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
         }
     }
 
-    @SuppressLint("CheckResult")
     private fun startDownloadProcess(
-        url: String,
-        request: YoutubeDLRequest,
-        task: VideoTaskItem,
-        taskId: String,
+        request: YoutubeDLRequest, task: VideoTaskItem, audioOnly: Boolean
     ) {
-        downloadJobDisposable = Observable.fromCallable<YoutubeDLResponse> {
-            YoutubeDL.getInstance().execute(request, taskId) { pr, _, line ->
+        val taskId = task.mId
+        // Only after_move knows the final path after merging, recoding and subtitle processing.
+        val report = File.createTempFile("result-", ".txt", tmpFile)
+        request.addCommands(listOf("--print-to-file", "after_move:%(filepath)s", report.absolutePath))
+        try {
+            val response = YoutubeDL.getInstance().execute(request, taskId) { pr, _, line ->
+                if (getDone() || isStopped) return@execute
                 if (Memory.isMemoryCritical(applicationContext)) {
                     YoutubeDL.getInstance().destroyProcessById(taskId)
                     finishWork(task.also {
@@ -271,75 +262,61 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
                     )
 
                     if (!fileUtil.isFreeSpaceAvailable()) {
+                        YoutubeDL.getInstance().destroyProcessById(taskId)
                         finishWork(task.also {
                             it.mId = taskId
                             it.taskState = VideoTaskState.ERROR
                             it.errorMessage =
-                                "${applicationContext.getString(R.string.download_started)} Not enough space"
+                                "${applicationContext.getString(R.string.download_error)} Not enough space"
                         })
 
                         return@execute
                     }
                 }
             }
-        }.doOnError {
-            handleError(taskId, url, progressCached, it, task.title)
-        }.onErrorComplete().subscribe { dlResponse ->
-            // Seems like youtube-dlp has a bug and sometimes skip removing already merged fragments
-            val list = tmpFile.listFiles()
-            val finalFile = if (!list.isNullOrEmpty()) {
-                tmpFile.walkTopDown()
-                    .filter {
-                        it.isFile && it.extension.equals(
-                            "mp4",
-                            ignoreCase = true
-                        ) || it.isFile && it.extension.equals("mp3", ignoreCase = true)
-                    }
-                    .firstOrNull()
-            } else {
-                null
+            monitorProcessDisposable?.dispose()
+            if (getDone() || isStopped) return
+            if (response.exitCode != 0) {
+                task.taskState = VideoTaskState.ERROR
+                task.errorMessage = response.err.trim().ifEmpty {
+                    applicationContext.getString(R.string.download_error)
+                }
+                finishWork(task)
+                return
             }
-            if (dlResponse.exitCode == 0 && finalFile != null) {
-                val isAudioOnlyExtract =
-                    inputData.getBoolean(GenericDownloader.Constants.IS_AUDIO_ONLY_EXTRACT, false)
 
-                val destinationFile = fileUtil.folderDir.resolve(finalFile.name).let {
-                    fixFileName(it.absolutePath, isAudioOnlyExtract)
-                }.let {
-                    File(it)
-                }
-                val moved = fileUtil.moveMedia(
-                    this@YoutubeDlDownloaderWorker.applicationContext,
-                    Uri.fromFile(finalFile),
-                    Uri.fromFile(destinationFile)
-                )
-
-                if (this@YoutubeDlDownloaderWorker.cookieFile != null) {
-                    this@YoutubeDlDownloaderWorker.cookieFile!!.delete()
-                }
-
-                if (moved) {
-                    tmpFile.deleteRecursively()
-                }
-                finishWork(VideoTaskItem(url).also { f ->
-                    f.fileName = finalFile.name
-                    f.errorCode = if (moved) 0 else 1
-                    f.percent = 100F
-                    f.taskState = if (moved) VideoTaskState.SUCCESS else VideoTaskState.ERROR
-                })
-            } else {
-                val fixedList = tmpFile.listFiles()?.filter { !it.name.contains("part") }
-                this@YoutubeDlDownloaderWorker.cookieFile?.delete()
-                fixedList?.firstOrNull().let {
-                    finishWork(VideoTaskItem(url).also { f ->
-                        if (it != null) {
-                            f.fileName = it.name
-                        }
-                        f.errorCode = 1
-                        f.taskState = VideoTaskState.ERROR
-                    })
-                }
+            val output = report.readLines().singleOrNull()?.let { File(it).canonicalFile }
+            val expected = if (audioOnly) "mp3" else "mp4"
+            if (output == null || output.parentFile != tmpFile.canonicalFile ||
+                !output.isFile || output.length() == 0L || !output.extension.equals(expected, true)
+            ) {
+                failDownload(task, R.string.download_output_missing)
+                return
             }
+            if (!audioOnly && !hasVideoAndAudio(output)) {
+                failDownload(task, R.string.download_tracks_missing)
+                return
+            }
+            if (getDone() || isStopped) return
+            saveMedia(task, output, output.name)
+            if (task.taskState == VideoTaskState.SUCCESS) tmpFile.deleteRecursively()
+        } finally {
+            report.delete()
+        }
+    }
+
+    private fun hasVideoAndAudio(file: File): Boolean {
+        val extractor = MediaExtractor()
+        return try {
+            extractor.setDataSource(file.absolutePath)
+            val types = (0 until extractor.trackCount).mapNotNull {
+                extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)
+            }
+            types.any { it.startsWith("video/") } && types.any { it.startsWith("audio/") }
+        } catch (_: Exception) {
+            false
+        } finally {
+            extractor.release()
         }
     }
 
@@ -357,7 +334,7 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
 
     private fun configureYoutubedlRequest(
         request: YoutubeDLRequest, vFormat: VideoFormatEntity, fileName: String, isContinue: Boolean
-    ) {
+    ): Boolean {
         val isLive = inputData.getBoolean(GenericDownloader.Constants.IS_LIVE, false)
         // disable logs for live stream to prevent OOM error
         if (isLive) {
@@ -376,7 +353,6 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
             request.addOption("--write-auto-sub")
             request.addOption("--embed-subs")
             request.addOption("--convert-subs", "srt")
-            request.addOption("--ignore-errors")
 
             val deviceLanguage = Locale.getDefault().language
             request.addOption("--sub-langs", "$deviceLanguage.*")
@@ -436,13 +412,15 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
             }
         }
 
-        request.addOption("-o", "${tmpFile.absolutePath}/${fileName}.%(ext)s")
+        val outputBase = tmpFile.resolve(fileName).absolutePath.replace("%", "%%")
+        request.addOption("-o", "$outputBase.%(ext)s")
 
         vFormat.httpHeaders?.forEach {
-            if (it.key != "Cookie") {
+            if (!it.key.equals("Cookie", ignoreCase = true)) {
                 request.addOption("--add-header", "${it.key}:${it.value}")
             }
         }
+        return isAudioOnly
     }
 
     @SuppressLint("CheckResult")
@@ -520,25 +498,16 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
                 }
     }
 
-    private fun handleError(
-        taskId: String, url: String, progressCached: Int, throwable: Throwable, name: String
-    ) {
-        AppLogger.d("Download Error: $throwable \ntaskId: $taskId")
-
-        finishWork(VideoTaskItem(url).also { f ->
-            if (throwable is YoutubeDL.CanceledException) {
-                f.taskState = VideoTaskState.PAUSE
-                f.errorCode = 0
-            } else {
-                f.taskState = VideoTaskState.ERROR
-                f.errorCode = 1
-                f.errorMessage = throwable.message?.replace(Regex("WARNING:.+\n"), "") ?: ""
-            }
-            f.fileName = name
-            f.percent = progressCached.toFloat()
-
-        })
-
+    private fun handleError(task: VideoTaskItem, error: Exception) {
+        if (error is YoutubeDL.CanceledException) {
+            task.taskState = VideoTaskState.PAUSE
+        } else {
+            task.taskState = VideoTaskState.ERROR
+            task.errorCode = 1
+            task.errorMessage = error.message.orEmpty().replace(Regex("WARNING:.+\n"), "").trim()
+                .ifEmpty { applicationContext.getString(R.string.download_error) }
+        }
+        finishWork(task)
     }
 
     //[download]   0.3% of ~  49.94MiB at  438.62KiB/s ETA 04:41 (frag 2/201)
@@ -640,59 +609,40 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
     }
 
 
-    @SuppressLint("CheckResult")
     override fun finishWork(item: VideoTaskItem?) {
         synchronized(this) {
             if (getDone() || isStopped) return
             setDone()
         }
 
-        val taskId = inputData.getString(GenericDownloader.Constants.TASK_ID_KEY)
-
-        if (taskId != null) {
-            YoutubeDlDownloader.deleteHeadersStringFromSharedPreferences(applicationContext, taskId)
-        }
-
-        notificationsHelper.hideNotification(taskId.hashCode())
-        if (item != null) {
-            if (item.taskState == VideoTaskState.ERROR) {
-                requestedFormatInfo?.let { format ->
-                    item.errorMessage = "$format\n${item.errorMessage.orEmpty()}".trimEnd()
-                }
-            }
-            showNotificationFinal(
-                taskId.hashCode(), notificationsHelper.createNotificationBuilder(item.also {
-                    it.mId = taskId
-                }).second
-            )
-        }
-
-        downloadJobDisposable?.dispose()
-        downloadJobDisposable = null
+        monitorProcessDisposable?.dispose()
         cookieFile?.delete()
-
+        val taskId = inputData.getString(GenericDownloader.Constants.TASK_ID_KEY)
         if (taskId == null || item == null) {
-            try {
-                getContinuation().resume(Result.failure())
-            } catch (e: Throwable) {
-                e.printStackTrace()
-            }
-
+            getContinuation().resume(Result.failure())
             return
         }
 
-        saveProgress(
-            taskId, line = LineInfo(taskId, 0.0, 0.0, sourceLine = item.errorMessage ?: ""), item
-        ).blockingFirst(Unit)
-
-        try {
-            if (item.taskState == VideoTaskState.ERROR) {
-                getContinuation().resume(Result.failure())
-            } else {
-                getContinuation().resume(Result.success())
+        item.mId = taskId
+        if (item.fileName.isNullOrBlank()) item.fileName = item.title.orEmpty()
+        if (item.taskState == VideoTaskState.ERROR) {
+            requestedFormatInfo?.let { format ->
+                item.errorMessage = "$format\n${item.errorMessage.orEmpty()}".trimEnd()
             }
-        } catch (e: Throwable) {
-            e.printStackTrace()
+        }
+
+        var result = Result.failure()
+        try {
+            val line = LineInfo(taskId, 0.0, 0.0, sourceLine = item.errorMessage.orEmpty())
+            saveProgress(taskId, line, item).blockingFirst(Unit)
+            if (item.taskState != VideoTaskState.ERROR) result = Result.success()
+            YoutubeDlDownloader.deleteHeadersStringFromSharedPreferences(applicationContext, taskId)
+            notificationsHelper.hideNotification(taskId.hashCode())
+            showNotificationFinal(taskId.hashCode(), notificationsHelper.createNotificationBuilder(item).second)
+        } catch (e: Exception) {
+            AppLogger.e("Could not finalize download $taskId: ${e.javaClass.simpleName}")
+        } finally {
+            getContinuation().resume(result)
         }
     }
 

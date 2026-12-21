@@ -145,6 +145,8 @@
     <string name="requested_format">Запрошенный формат: %1$s\n-f %2$s</string>
     <string name="format_unavailable">Формат недоступен. Выберите формат заново.</string>
     <string name="download_metadata_error">Данные загрузки отсутствуют или повреждены. Выберите видео заново.</string>
+    <string name="download_output_missing">Не удалось найти готовый файл.</string>
+    <string name="download_tracks_missing">Не удалось подтвердить наличие видео и звука в файле.</string>
     <string name="download_error">Ошибка</string>
     <string name="download_canceled">Отменено</string>
     <string name="browser_tab">Браузер</string>
