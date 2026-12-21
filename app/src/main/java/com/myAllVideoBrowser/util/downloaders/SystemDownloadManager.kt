@@ -6,7 +6,10 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
+import com.myAllVideoBrowser.R
 import com.myAllVideoBrowser.data.local.VideoMetadataManager
+import com.myAllVideoBrowser.data.repository.ProgressRepository
+import com.myAllVideoBrowser.util.downloaders.generic_downloader.models.VideoTaskState
 import com.myAllVideoBrowser.data.local.room.entity.VideoInfo
 import com.myAllVideoBrowser.util.AppLogger
 import com.myAllVideoBrowser.util.FileUtil
@@ -25,6 +28,7 @@ import java.util.concurrent.TimeUnit
 @Singleton
 class SystemDownloadManager @Inject constructor(
     private val sharedPrefHelper: SharedPrefHelper,
+    private val progressRepository: ProgressRepository,
     private val fileUtil: FileUtil
 ) : IDownloader {
 
@@ -102,24 +106,39 @@ class SystemDownloadManager @Inject constructor(
                 tmpDir.listFiles { _, name -> name.endsWith(PENDING_EXT) } ?: emptyArray()
             pendingFiles.sortBy { it.lastModified() }
 
-            val slotsAvailable = maxSimultaneous - downloadingFiles.size
-            for (i in 0 until minOf(slotsAvailable, pendingFiles.size)) {
-                val pendingFile = pendingFiles[i]
+            var slotsAvailable = maxSimultaneous - downloadingFiles.size
+            for (pendingFile in pendingFiles) {
+                if (slotsAvailable == 0) break
                 val taskId = pendingFile.name.removeSuffix(PENDING_EXT)
                 val videoInfo = VideoMetadataManager.getVideoInfo(taskId)
-
-                if (videoInfo != null) {
-                    val downloadingFile = File(tmpDir, taskId + DOWNLOADING_EXT)
-                    if (pendingFile.renameTo(downloadingFile)) {
-                        AppLogger.d("SystemDownloadManager: Starting queued task $taskId $downloadingFile")
-                        getDownloader(videoInfo).startDownload(context, videoInfo)
-                    }
-                } else {
-                    AppLogger.w("SystemDownloadManager: VideoInfo not found for taskId $taskId")
+                if (videoInfo == null || videoInfo.id != taskId) {
                     pendingFile.delete()
+                    markInvalidDownload(context, taskId)
+                    continue
+                }
+
+                val downloadingFile = File(tmpDir, taskId + DOWNLOADING_EXT)
+                if (!pendingFile.renameTo(downloadingFile)) continue
+                try {
+                    getDownloader(videoInfo).startDownload(context, videoInfo)
+                    slotsAvailable--
+                } catch (e: Exception) {
+                    // A worker that never reached WorkManager cannot release its own slot.
+                    downloadingFile.delete()
+                    AppLogger.e("Could not enqueue $taskId: ${e.javaClass.simpleName}")
+                    markInvalidDownload(context, taskId)
                 }
             }
         }
+    }
+
+    private fun markInvalidDownload(context: Context, taskId: String) {
+        val progress = progressRepository.getProgressInfos().blockingFirst()
+            .firstOrNull { it.id == taskId } ?: return
+        progressRepository.saveProgressInfo(progress.copy(
+            downloadStatus = VideoTaskState.ERROR,
+            infoLine = context.getString(R.string.download_metadata_error)
+        ))
     }
 
     fun onTaskFinished(taskId: String, isSuccess: Boolean) {
