@@ -85,7 +85,7 @@ open class VideoServiceLocal(
         request.addOption("--dump-json")
 
         url.headers.forEach { (name, value) ->
-            if (name != COOKIE_HEADER) {
+            if (!name.equals(COOKIE_HEADER, ignoreCase = true)) {
                 request.addOption("--add-header", "$name:${value}")
             }
         }
@@ -187,7 +187,7 @@ open class VideoServiceLocal(
         } catch (e: Throwable) {
             throw e
         } finally {
-            tmpCookieFile.delete()
+            tmpCookieFile?.delete()
         }
     }
 

@@ -57,7 +57,7 @@ object CookieUtils {
         url: String,
         request: YoutubeDLRequest,
         additionalUrl: String? = null
-    ): File {
+    ): File? {
         // TODO: May be should remove this If
         if (Build.VERSION.SDK_INT > 32) {
             val cookieFile =
@@ -66,18 +66,22 @@ object CookieUtils {
                 request.addOption("--cookies-from-browser", "chrome:${cookieFile.path}")
             }
 
-            return cookieFile
+            return null
         }
 
-        val cookieFile = createTmpCookieFile(url.hashCode().toString())
         var cookies = readCookiesForUrlFromDb(url)
 
         if (additionalUrl != null && cookies.split("\n").size <= 3) {
             cookies = readCookiesForUrlFromDb(additionalUrl)
         }
-        if (cookieFile.exists() && cookieFile.isFile) {
+        // Detection and parallel downloads of the same URL finish independently.
+        val cookieFile = File.createTempFile("yt-", ".cookies", ContextUtils.getApplicationContext().cacheDir)
+        try {
             cookieFile.writeText(cookies)
             request.addOption("--cookies", cookieFile.path)
+        } catch (e: Exception) {
+            cookieFile.delete()
+            throw e
         }
 
         return cookieFile
@@ -155,15 +159,6 @@ object CookieUtils {
         return cookies.trim()
     }
 
-    private fun createTmpCookieFile(name: String): File {
-        val file = File("${ContextUtils.getApplicationContext().cacheDir}/$name")
-        if (file.exists()) {
-            file.delete()
-        }
-        file.createNewFile()
-
-        return file
-    }
 }
 
 abstract class Cookie(
