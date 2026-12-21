@@ -6,8 +6,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.addCallback
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import com.myAllVideoBrowser.R
 import com.myAllVideoBrowser.data.local.model.Proxy
 import com.myAllVideoBrowser.data.local.model.ProxyType
@@ -112,14 +110,6 @@ class ProxiesFragment : BaseFragment() {
                         requireContext(), "Invalid host or port", Toast.LENGTH_SHORT
                     ).show()
                 }
-            }
-
-            ViewCompat.setOnApplyWindowInsetsListener(this.root) { v, insets ->
-                val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-                v.setPadding(systemBars.left, systemBars.top, systemBars.right, 0)
-
-                dataBinding.bottomBar.setPadding(0, 0, 0, systemBars.bottom)
-                insets
             }
         }
 

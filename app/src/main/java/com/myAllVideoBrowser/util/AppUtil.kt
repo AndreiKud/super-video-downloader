@@ -65,7 +65,6 @@ class AppUtil @Inject constructor() {
     }
 
     fun showSystemUI(window: Window, container: View) {
-        WindowCompat.setDecorFitsSystemWindows(window, true)
         WindowInsetsControllerCompat(window, container).show(WindowInsetsCompat.Type.systemBars())
     }
 

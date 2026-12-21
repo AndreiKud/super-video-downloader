@@ -9,8 +9,6 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.addCallback
 import androidx.appcompat.widget.PopupMenu
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.myAllVideoBrowser.R
 import com.myAllVideoBrowser.databinding.FragmentHistoryBinding
@@ -80,14 +78,6 @@ class HistoryFragment : BaseFragment() {
             this.clearButton.setOnClickListener {
                 historyModel.clearHistory()
             }
-
-            ViewCompat.setOnApplyWindowInsetsListener(this.root) { v, insets ->
-                val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-                v.setPadding(systemBars.left, systemBars.top, systemBars.right, 0)
-
-                this.historyList.setPadding(8, 8, 8, systemBars.bottom)
-                insets
-            }
         }
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner) {
             if (dataBinding.searchHistoryView.isShowing) {
@@ -146,7 +136,6 @@ class HistoryFragment : BaseFragment() {
         }
 
         override fun onMenuClicked(view: View, id: String) {
-
         }
 
         override fun onAllHistoryDeleteClicked() {
@@ -161,7 +150,6 @@ class HistoryFragment : BaseFragment() {
             count: Int,
             after: Int
         ) {
-
         }
 
         override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
@@ -169,7 +157,6 @@ class HistoryFragment : BaseFragment() {
         }
 
         override fun afterTextChanged(s: Editable?) {
-
         }
     }
 

@@ -11,8 +11,6 @@ import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.databinding.Observable
 import androidx.lifecycle.ViewModelProvider
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -165,14 +163,6 @@ class SettingsFragment : BaseFragment() {
         dataBinding.seekBarAdsTreshold.setLabelFormatter { value: Float ->
             val readableSize = FileUtil.getFileSizeReadable(value.toDouble())
             return@setLabelFormatter readableSize
-        }
-
-        ViewCompat.setOnApplyWindowInsetsListener(dataBinding.root) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, 0)
-
-            dataBinding.bottomBar.setPadding(0, 0, 0, systemBars.bottom)
-            insets
         }
 
         return dataBinding.root

@@ -83,11 +83,13 @@ class MainActivity : BaseActivity() {
         dataBinding.lifecycleOwner = this
 
         ViewCompat.setOnApplyWindowInsetsListener(dataBinding.root) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, 0)
-
-            dataBinding.bottomBar.setPadding(0, 0, 0, systemBars.bottom)
-            insets
+            // Both the pager and overlays end above the same navigation bar.
+            val safe = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or
+                    WindowInsetsCompat.Type.ime()
+            )
+            v.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            insets.inset(safe.left, safe.top, safe.right, safe.bottom)
         }
 
         mainViewModel = ViewModelProvider(this, viewModelFactory)[MainViewModel::class.java]

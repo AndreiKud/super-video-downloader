@@ -72,17 +72,10 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="start"
                 android:layout_margin="16dp"
-                android:layout_marginBottom="32dp"
                 android:onClick="@{() -> dialogListener.onCancel()}"
                 android:text="@string/dialog_download_cancel"
                 app:icon="@drawable/ic_cancel_24dp" />
 
-            <LinearLayout
-                android:id="@+id/bottom_bar"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:importantForAccessibility="no" />
         </LinearLayout>
     </androidx.coordinatorlayout.widget.CoordinatorLayout>
 </layout>

@@ -28,7 +28,7 @@
             android:layout_height="0dp"
             android:padding="8dp"
             app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintBottom_toTopOf="@+id/btn_clear"
             app:layout_constraintTop_toBottomOf="@id/app_bar" />
 
         <com.google.android.material.button.MaterialButton

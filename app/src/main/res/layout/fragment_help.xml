@@ -12,9 +12,8 @@
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_margin="32dp"
-        android:layout_marginTop="64dp"
-        android:layout_weight="3">
+        android:layout_margin="16dp"
+        android:layout_weight="1">
 
         <com.google.android.material.textview.MaterialTextView
             android:layout_width="match_parent"
@@ -31,7 +30,8 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:orientation="horizontal"
-        android:paddingHorizontal="16dp">
+        android:paddingHorizontal="16dp"
+        android:paddingBottom="16dp">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/advanced_guide_button"
@@ -48,12 +48,4 @@
             android:layout_height="wrap_content"
             android:text="@string/ok" />
     </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/bottom_bar"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:orientation="vertical"
-        android:importantForAccessibility="no" />
 </LinearLayout>
