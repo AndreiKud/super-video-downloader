@@ -8,10 +8,10 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
-import android.widget.EditText
 import android.widget.Toast
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.viewModelScope
 import com.myAllVideoBrowser.R
 import com.myAllVideoBrowser.data.local.model.Suggestion
 import com.myAllVideoBrowser.databinding.FragmentBrowserHomeBinding
@@ -23,7 +23,6 @@ import com.myAllVideoBrowser.ui.main.home.browser.BrowserListener
 import com.myAllVideoBrowser.ui.main.home.browser.TabManagerProvider
 import com.myAllVideoBrowser.ui.main.home.browser.webTab.WebTabFactory
 import com.myAllVideoBrowser.util.get
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 interface BrowserHomeListener : BrowserListener {
@@ -83,25 +82,13 @@ class BrowserHomeFragment : BaseWebTabFragment() {
             this.homeEtSearch.setAdapter(suggestionAdapter)
             this.homeEtSearch.addTextChangedListener(onInputHomeSearchChangeListener)
             this.homeEtSearch.imeOptions = EditorInfo.IME_ACTION_DONE
-            this.homeEtSearch.setOnEditorActionListener { _, actionId, _ ->
-                if (actionId == EditorInfo.IME_ACTION_DONE) {
-                    this.homeEtSearch.clearFocus()
-                    viewModel?.viewModelScope?.launch {
-                        val inputText = (this@apply.homeEtSearch as EditText).text.toString()
-                        this@apply.homeEtSearch.text.clear()
-                        openNewTab(inputText)
-                    }
-                    false
-                } else false
+            homeEtSearch.setOnEditorActionListener { _, actionId, _ ->
+                if (actionId != EditorInfo.IME_ACTION_DONE) return@setOnEditorActionListener false
+                submitInput(homeEtSearch.text.toString())
+                true
             }
-            fromClipboardButton.setOnClickListener { pasteFromClipboard() }
-            this.goButton.setOnClickListener {
-                viewModel?.viewModelScope?.launch {
-                    val inputText = (this@apply.homeEtSearch as EditText).text.toString()
-                    this@apply.homeEtSearch.text.clear()
-                    openNewTab(inputText)
-                }
-            }
+            fromClipboardButton.setOnClickListener { startFromClipboard() }
+            goButton.setOnClickListener { submitInput(homeEtSearch.text.toString()) }
         }
 
         return binding.root
@@ -128,7 +115,7 @@ class BrowserHomeFragment : BaseWebTabFragment() {
         }
     }
 
-    private fun pasteFromClipboard() {
+    private fun startFromClipboard() {
         val clip = requireContext().getSystemService(ClipboardManager::class.java)?.primaryClip
         val item = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)
         val input = (item?.text?.toString() ?: item?.uri?.toString()).orEmpty().trim()
@@ -137,15 +124,17 @@ class BrowserHomeFragment : BaseWebTabFragment() {
             return
         }
 
+        submitInput(input)
+    }
+
+    private fun submitInput(input: String) {
         with(binding.homeEtSearch) {
-            // Keep clipboard contents local until the user submits or edits them.
-            removeTextChangedListener(onInputHomeSearchChangeListener)
-            setText(input, false)
-            setSelection(text.length)
             dismissDropDown()
-            homeViewModel.setSearchTextInput(input)
-            addTextChangedListener(onInputHomeSearchChangeListener)
+            WindowCompat.getInsetsController(mainActivity.window, this).hide(WindowInsetsCompat.Type.ime())
+            clearFocus()
+            text.clear()
         }
+        openNewTab(input.trim())
     }
 
     private val suggestionListener = object : SuggestionListener {
@@ -164,6 +153,7 @@ class BrowserHomeFragment : BaseWebTabFragment() {
         override fun afterTextChanged(s: Editable) {
             val input = s.toString()
             homeViewModel.setSearchTextInput(input)
+            if (input.isBlank()) return
             if (!(input.startsWith("http://") || input.startsWith("https://"))) {
                 homeViewModel.showSuggestions()
             }
