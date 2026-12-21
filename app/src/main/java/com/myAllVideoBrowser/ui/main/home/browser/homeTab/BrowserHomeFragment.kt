@@ -1,29 +1,27 @@
 package com.myAllVideoBrowser.ui.main.home.browser.homeTab
 
+import android.content.ClipboardManager
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
-import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.MotionEvent
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
+import android.widget.Toast
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.myAllVideoBrowser.R
 import com.myAllVideoBrowser.data.local.model.Suggestion
-import com.myAllVideoBrowser.data.local.room.entity.PageInfo
 import com.myAllVideoBrowser.databinding.FragmentBrowserHomeBinding
 import com.myAllVideoBrowser.ui.component.adapter.SuggestionAdapter
 import com.myAllVideoBrowser.ui.component.adapter.SuggestionListener
-import com.myAllVideoBrowser.ui.component.adapter.TopPageAdapter
 import com.myAllVideoBrowser.ui.main.home.MainViewModel
 import com.myAllVideoBrowser.ui.main.home.browser.BaseWebTabFragment
 import com.myAllVideoBrowser.ui.main.home.browser.BrowserListener
 import com.myAllVideoBrowser.ui.main.home.browser.TabManagerProvider
 import com.myAllVideoBrowser.ui.main.home.browser.webTab.WebTabFactory
-import com.myAllVideoBrowser.util.AppUtil
 import com.myAllVideoBrowser.util.get
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -55,9 +53,6 @@ class BrowserHomeFragment : BaseWebTabFragment() {
     @Inject
     lateinit var viewModelFactory: ViewModelProvider.Factory
 
-    @Inject
-    lateinit var appUtil: AppUtil
-
     lateinit var binding: FragmentBrowserHomeBinding
 
     private lateinit var openPageIProvider: TabManagerProvider
@@ -65,8 +60,6 @@ class BrowserHomeFragment : BaseWebTabFragment() {
     private lateinit var homeViewModel: BrowserHomeViewModel
 
     private lateinit var mainViewModel: MainViewModel
-
-    private lateinit var topPageAdapter: TopPageAdapter
 
     private lateinit var suggestionAdapter: SuggestionAdapter
 
@@ -78,7 +71,6 @@ class BrowserHomeFragment : BaseWebTabFragment() {
         homeViewModel = ViewModelProvider(this, viewModelFactory)[BrowserHomeViewModel::class.java]
         openPageIProvider = mainActivity.mainViewModel.browserServicesProvider!!
 
-        topPageAdapter = TopPageAdapter(requireContext(), emptyList(), itemListener)
         suggestionAdapter = SuggestionAdapter(requireContext(), emptyList(), suggestionListener)
 
         binding = FragmentBrowserHomeBinding.inflate(inflater, container, false).apply {
@@ -86,9 +78,7 @@ class BrowserHomeFragment : BaseWebTabFragment() {
             buildWebTabMenu(this.browserHomeMenuButton, true)
 
             this.viewModel = homeViewModel
-            this.mainVModel = mainViewModel
             this.browserMenuListener = menuListener
-            this.topPagesGrid.adapter = topPageAdapter
 
             this.homeEtSearch.setAdapter(suggestionAdapter)
             this.homeEtSearch.addTextChangedListener(onInputHomeSearchChangeListener)
@@ -104,6 +94,7 @@ class BrowserHomeFragment : BaseWebTabFragment() {
                     false
                 } else false
             }
+            fromClipboardButton.setOnClickListener { pasteFromClipboard() }
             this.goButton.setOnClickListener {
                 viewModel?.viewModelScope?.launch {
                     val inputText = (this@apply.homeEtSearch as EditText).text.toString()
@@ -122,9 +113,6 @@ class BrowserHomeFragment : BaseWebTabFragment() {
         handleFirstStartGuide()
 
         homeViewModel.start()
-        mainViewModel.bookmarksList.observe(viewLifecycleOwner) { bookmarks ->
-            topPageAdapter.setData(bookmarks ?: emptyList())
-        }
 
         val openingUrl = mainViewModel.openedUrl.get()
         val openingText = mainViewModel.openedText.get()
@@ -140,10 +128,24 @@ class BrowserHomeFragment : BaseWebTabFragment() {
         }
     }
 
-    // Bug fix for not updating home page grid after adding new bookmark
-    override fun onResume() {
-        super.onResume()
-        mainViewModel.loadBookmarks()
+    private fun pasteFromClipboard() {
+        val clip = requireContext().getSystemService(ClipboardManager::class.java)?.primaryClip
+        val item = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)
+        val input = (item?.text?.toString() ?: item?.uri?.toString()).orEmpty().trim()
+        if (input.isEmpty()) {
+            Toast.makeText(requireContext(), R.string.clipboard_no_text, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        with(binding.homeEtSearch) {
+            // Keep clipboard contents local until the user submits or edits them.
+            removeTextChangedListener(onInputHomeSearchChangeListener)
+            setText(input, false)
+            setSelection(text.length)
+            dismissDropDown()
+            homeViewModel.setSearchTextInput(input)
+            addTextChangedListener(onInputHomeSearchChangeListener)
+        }
     }
 
     private val suggestionListener = object : SuggestionListener {
@@ -172,12 +174,6 @@ class BrowserHomeFragment : BaseWebTabFragment() {
         }
 
         override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-        }
-    }
-
-    private val itemListener = object : TopPageAdapter.TopPagesListener {
-        override fun onItemClicked(pageInfo: PageInfo) {
-            openNewTab(pageInfo.link)
         }
     }
 

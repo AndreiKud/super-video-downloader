@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">SuperX</string>
-    <string name="browser_search_hint">Search in DuckDuckGo or enter url</string>
+    <string name="browser_search_hint">Search or enter URL</string>
 
     <string name="title_video">Video</string>
     <string name="title_progress">Progress</string>
@@ -38,6 +38,8 @@
     <string name="progress_menu_resume">resume</string>
     <string name="download_link_label">Video Url</string>
     <string name="view">View</string>
+    <string name="from_clipboard">From clipboard</string>
+    <string name="clipboard_no_text">No text in the clipboard</string>
     <string name="paste">paste</string>
     <string name="history">History</string>
     <string name="share_link">Share Link</string>
