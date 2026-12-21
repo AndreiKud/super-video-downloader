@@ -70,7 +70,7 @@ class VideoInfoAdapter(
 
                 val frmts = model.selectedFormats.get()?.toMutableMap() ?: mutableMapOf()
                 val formats = info.formats.allFormats()
-                val selected = formats.find { it.id == frmts[info.id] } ?: formats.lastOrNull()
+                val selected = formats.find { it.id == frmts[info.id] } ?: formats.firstOrNull()
                 if (selected != null) {
                     frmts[info.id] = selected.id
                     model.setSelectedFormats(frmts)
