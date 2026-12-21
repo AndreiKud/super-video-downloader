@@ -5,7 +5,6 @@ import android.content.Context
 import android.net.Uri
 import android.util.Base64
 import androidx.core.net.toUri
-import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.myAllVideoBrowser.data.local.VideoMetadataManager
 import com.myAllVideoBrowser.data.local.model.Proxy
@@ -35,11 +34,6 @@ import kotlin.coroutines.resume
 class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParameters) :
     GenericDownloadWorkerWrapper(appContext, workerParams) {
     companion object {
-        var isCanceled = false
-
-        @Volatile
-        var stopAndSavedIds = mutableSetOf<String>()
-
         const val IS_FINISHED_DOWNLOAD_ACTION_ERROR_KEY = "IS_FINISHED_DOWNLOAD_ACTION_ERROR_KEY"
         const val DOWNLOAD_FILENAME_KEY = "download_filename"
         const val IS_FINISHED_DOWNLOAD_ACTION_KEY = "action"
@@ -74,33 +68,32 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
         }
 
         when (action) {
-            GenericDownloader.DownloaderActions.DOWNLOAD -> {
-                isCanceled = false
-                stopAndSavedIds.remove(taskId)
-                startDownload(task)
-            }
-
+            GenericDownloader.DownloaderActions.DOWNLOAD -> startDownload(task)
+            GenericDownloader.DownloaderActions.RESUME -> startDownload(task, isContinue = true)
             GenericDownloader.DownloaderActions.CANCEL -> {
-                isCanceled = true
-                stopAndSavedIds.remove(taskId)
-                cancelDownload(task)
+                YoutubeDL.getInstance().destroyProcessById(taskId)
+                if (isFileRemove) fileUtil.tmpDir.resolve(taskId).deleteRecursively()
+                finishWork(task.also { it.taskState = VideoTaskState.CANCELED })
             }
-
             GenericDownloader.DownloaderActions.PAUSE -> {
-                isCanceled = false
-                stopAndSavedIds.remove(taskId)
-                pauseDownload(task)
+                YoutubeDL.getInstance().destroyProcessById(taskId)
+                finishWork(task.also { it.taskState = VideoTaskState.PAUSE })
             }
+            GenericDownloader.DownloaderActions.STOP_SAVE_ACTION -> stopAndSave(task)
+            else -> failWork("Unknown download action")
+        }
+    }
 
-            GenericDownloader.DownloaderActions.RESUME -> {
-                stopAndSavedIds.remove(taskId)
-                isCanceled = false
-                resumeDownload(task)
-            }
-
-            GenericDownloader.DownloaderActions.STOP_SAVE_ACTION -> {
-                stopAndSavedIds.add(taskId!!)
-                stopAndSave(task)
+    override fun onDownloadStopped() {
+        setDone()
+        monitorProcessDisposable?.dispose()
+        cookieFile?.delete()
+        val action = inputData.getString(GenericDownloader.Constants.ACTION_KEY)
+        if (action == GenericDownloader.DownloaderActions.DOWNLOAD ||
+            action == GenericDownloader.DownloaderActions.RESUME
+        ) {
+            inputData.getString(GenericDownloader.Constants.TASK_ID_KEY)?.let {
+                YoutubeDL.getInstance().destroyProcessById(it)
             }
         }
     }
@@ -110,8 +103,6 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
 
         if (taskId != null) {
             YoutubeDL.getInstance().destroyProcessById(taskId)
-
-            destroyChildProcesses()
 
             val partsFolder = fileUtil.tmpDir.resolve(taskId)
             val firstPart = partsFolder.listFiles()?.firstOrNull()
@@ -222,56 +213,6 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
         }
     }
 
-    private fun resumeDownload(task: VideoTaskItem) {
-        startDownload(task, true)
-    }
-
-    private fun pauseDownload(task: VideoTaskItem) {
-        if (getDone()) return
-
-        val id = inputData.getString(GenericDownloader.Constants.TASK_ID_KEY)
-        if (id != null) {
-            YoutubeDL.getInstance().destroyProcessById(id)
-
-            WorkManager.getInstance(applicationContext).cancelAllWorkByTag(id)
-
-            if (task.taskState != VideoTaskState.DOWNLOADING) {
-                finishWork(task.also {
-                    it.mId = id.toString()
-                    it.taskState = VideoTaskState.PAUSE
-                })
-            }
-        }
-    }
-
-    private fun cancelDownload(task: VideoTaskItem) {
-        val taskId = inputData.getString(GenericDownloader.Constants.TASK_ID_KEY)
-        val isFileRemove =
-            inputData.getBoolean(GenericDownloader.Constants.IS_FILE_REMOVE_KEY, false)
-
-        if (taskId != null) {
-            val isLive = inputData.getBoolean(GenericDownloader.Constants.IS_LIVE, false)
-
-            YoutubeDL.getInstance().destroyProcessById(taskId)
-            if (isLive) {
-                destroyChildProcesses()
-            }
-
-            val fileToRemove = File("${fileUtil.tmpDir}/$taskId")
-
-            if (isFileRemove) {
-                fileToRemove.deleteRecursively()
-            }
-
-            if (task.taskState != VideoTaskState.DOWNLOADING) {
-                finishWork(task.also {
-                    it.mId = taskId.toString()
-                    it.taskState = VideoTaskState.CANCELED
-                })
-            }
-        }
-    }
-
     @SuppressLint("CheckResult")
     private fun startDownloadProcess(
         url: String,
@@ -282,7 +223,7 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
         downloadJobDisposable = Observable.fromCallable<YoutubeDLResponse> {
             YoutubeDL.getInstance().execute(request, taskId) { pr, _, line ->
                 if (Memory.isMemoryCritical(applicationContext)) {
-                    handleOomError(taskId)
+                    YoutubeDL.getInstance().destroyProcessById(taskId)
                     finishWork(task.also {
                         it.mId = taskId
                         it.taskState = VideoTaskState.ERROR
@@ -553,7 +494,7 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
                                     true
                                 )
                                 if (!fileUtil.isFreeSpaceAvailable()) {
-                                    handleOomError(taskId)
+                                    YoutubeDL.getInstance().destroyProcessById(taskId)
                                     finishWork(task.also {
                                         it.setIsLive(true)
                                         it.mId = taskId
@@ -564,7 +505,7 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
                                 }
 
                                 if (Memory.isMemoryCritical(applicationContext)) {
-                                    handleOomError(taskId)
+                                    YoutubeDL.getInstance().destroyProcessById(taskId)
                                     finishWork(task.also {
                                         it.setIsLive(true)
                                         it.mId = taskId
@@ -585,15 +526,7 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
         AppLogger.d("Download Error: $throwable \ntaskId: $taskId")
 
         finishWork(VideoTaskItem(url).also { f ->
-            val isStopAndSaved = stopAndSavedIds.contains(taskId)
-
-            if (isCanceled && throwable is YoutubeDL.CanceledException) {
-                f.taskState = VideoTaskState.CANCELED
-                f.errorCode = 0
-            } else if (throwable is YoutubeDL.CanceledException && isStopAndSaved) {
-                f.taskState = VideoTaskState.PREPARE
-                f.errorCode = 0
-            } else if (throwable is YoutubeDL.CanceledException) {
+            if (throwable is YoutubeDL.CanceledException) {
                 f.taskState = VideoTaskState.PAUSE
                 f.errorCode = 0
             } else {
@@ -709,13 +642,9 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
 
     @SuppressLint("CheckResult")
     override fun finishWork(item: VideoTaskItem?) {
-        if (getDone()) {
-            try {
-                getContinuation().resume(Result.success())
-            } catch (e: Throwable) {
-                e.printStackTrace()
-            }
-            return
+        synchronized(this) {
+            if (getDone() || isStopped) return
+            setDone()
         }
 
         val taskId = inputData.getString(GenericDownloader.Constants.TASK_ID_KEY)
@@ -755,7 +684,6 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
         saveProgress(
             taskId, line = LineInfo(taskId, 0.0, 0.0, sourceLine = item.errorMessage ?: ""), item
         ).blockingFirst(Unit)
-        setDone()
 
         try {
             if (item.taskState == VideoTaskState.ERROR) {
@@ -834,61 +762,4 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
         }
     }
 
-    private fun handleOomError(taskId: String) {
-        YoutubeDL.getInstance().destroyProcessById(taskId)
-
-        destroyChildProcesses()
-    }
-
-    // this method has issue: it stopping all youtube-dlp tasks, it should be used only on live streams
-    private fun destroyChildProcesses(): Boolean {
-        return try {
-            val myPid = android.os.Process.myPid().toString()
-            val pids = File("/proc").listFiles()?.filter { it.name.all { c -> c.isDigit() } }
-                ?: emptyList()
-
-            // Step 1: Find all direct children of our app (Python/yt-dlp)
-            val childrenOfApp = mutableListOf<String>()
-            pids.forEach { pidFile ->
-                val statusFile = File(pidFile, "status")
-                if (statusFile.exists()) {
-                    val lines = statusFile.readLines()
-                    val ppid =
-                        lines.find { it.startsWith("PPid:") }?.split("\\s+".toRegex())?.getOrNull(1)
-                    if (ppid == myPid) childrenOfApp.add(pidFile.name)
-                }
-            }
-
-            // Step 2: Find all processes whose PPid is in childrenOfApp OR whose name matches ffmpeg
-            var killedAny = false
-            pids.forEach { pidFile ->
-                try {
-                    val statusFile = File(pidFile, "status")
-                    if (statusFile.exists()) {
-                        val lines = statusFile.readLines()
-                        val ppid = lines.find { it.startsWith("PPid:") }?.split("\\s+".toRegex())
-                            ?.getOrNull(1)
-                        val name = lines.find { it.startsWith("Name:") }?.split("\\s+".toRegex())
-                            ?.getOrNull(1)
-
-                        // Kill if:
-                        // 1. Parent is our app
-                        // 2. Parent is one of our children (grandchild)
-                        // 3. Name contains ffmpeg/python and PPid is 1 (orphaned downloader)
-                        if (ppid == myPid ||
-                            childrenOfApp.contains(ppid) ||
-                            ((name?.contains("ffmpeg") == true || name?.contains("python") == true) && ppid == "1")
-                        ) {
-                            android.os.Process.sendSignal(pidFile.name.toInt(), 9) // SIGKILL
-                            killedAny = true
-                        }
-                    }
-                } catch (_: Throwable) {
-                }
-            }
-            killedAny
-        } catch (_: Throwable) {
-            false
-        }
-    }
 }

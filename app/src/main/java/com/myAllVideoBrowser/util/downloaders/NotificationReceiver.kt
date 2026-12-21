@@ -97,12 +97,12 @@ class NotificationReceiver : DaggerBroadcastReceiver() {
     }
 
     private fun handleResume(context: Context, task: VideoInfo) {
-        AppLogger.d("HANDLE RESUME $task")
+        AppLogger.d("HANDLE RESUME ${task.id}")
         systemDownloadManager.resumeDownload(context, task)
     }
 
     private fun handlePause(context: Context, task: VideoInfo) {
-        AppLogger.d("HANDLE PAUSE $task")
+        AppLogger.d("HANDLE PAUSE ${task.id}")
         systemDownloadManager.pauseDownload(context, task)
     }
 
