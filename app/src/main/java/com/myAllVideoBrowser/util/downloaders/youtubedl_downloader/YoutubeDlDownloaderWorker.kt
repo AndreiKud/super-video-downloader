@@ -7,6 +7,7 @@ import android.util.Base64
 import androidx.core.net.toUri
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.myAllVideoBrowser.data.local.VideoMetadataManager
 import com.myAllVideoBrowser.data.local.model.Proxy
 import com.myAllVideoBrowser.data.local.room.entity.VideoFormatEntity
 import com.myAllVideoBrowser.util.CookieUtils
@@ -68,8 +69,8 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
     ) {
         val taskId = inputData.getString(GenericDownloader.Constants.TASK_ID_KEY)
         if (taskId == null) {
-            AppLogger.e("TaskID IS NULL")
-            getContinuation().resume(Result.failure())
+            failWork("Missing download ID")
+            return
         }
 
         when (action) {
@@ -162,14 +163,12 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
         }
 
         val vFormat = deserializeVideoFormat(taskId)
-
-        /** URL FROM INPUT NOT FROM FORMAT BECAUSE FORMAT URL MAY NOT BE APPROPRIATE IN SOME CASES,
-        FOR EXAMPLE SOUND SEPARATE FROM FORMAT IN MASTER LIST
-         **/
-        val url = inputData.getString(
-            GenericDownloader.Constants.ORIGIN_KEY
-        ) ?: run {
-            failWork("YoutubeDlDownloaderWorker: ORIGIN_KEY is missing")
+        val url = inputData.getString(GenericDownloader.Constants.ORIGIN_KEY)
+        if (vFormat == null || url.isNullOrBlank()) {
+            finishWork(task.also {
+                it.taskState = VideoTaskState.ERROR
+                it.errorMessage = applicationContext.getString(R.string.download_metadata_error)
+            })
             return
         }
 
@@ -779,7 +778,7 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
             return Observable.empty()
         }
         val isBytesNoTouch = line?.total == null || line.total == 0.0
-        val iProgressUpdate = task.downloadSize.toInt() > 0
+        val iProgressUpdate = task.downloadSize > 0L
 
         return progressRepository.getProgressInfos().take(1).toObservable()
             .flatMap { progressList ->
@@ -820,13 +819,19 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
             }
     }
 
-    private fun deserializeVideoFormat(taskId: String): VideoFormatEntity {
-        val rawHeaders = GenericDownloader.getInstance()
-            .loadHeadersStringFromSharedPreferences(applicationContext, taskId)
-        val decompressedRaw = rawHeaders?.let { YoutubeDlDownloader.decompressString(it) }
-        val decodedHeadersString = String(Base64.decode(decompressedRaw, Base64.DEFAULT))
-
-        return Gson().fromJson(decodedHeadersString, VideoFormatEntity::class.java)
+    private fun deserializeVideoFormat(taskId: String): VideoFormatEntity? {
+        // The queue retains the selection if a previous worker cleared its temporary copy.
+        val selected = VideoMetadataManager.getVideoInfo(taskId)?.formats?.allFormats()?.firstOrNull()
+        if (selected != null) return selected
+        return try {
+            val encoded = YoutubeDlDownloader.loadHeadersStringFromSharedPreferences(
+                applicationContext, taskId
+            ) ?: return null
+            val data = Base64.decode(YoutubeDlDownloader.decompressString(encoded), Base64.DEFAULT)
+            Gson().fromJson(String(data, Charsets.UTF_8), VideoFormatEntity::class.java)
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun handleOomError(taskId: String) {

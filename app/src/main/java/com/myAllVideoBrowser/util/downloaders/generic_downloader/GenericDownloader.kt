@@ -241,16 +241,20 @@ abstract class GenericDownloader : IDownloader {
     fun decompressString(compressedText: String): String {
         val compressedData = Base64.decode(compressedText, Base64.DEFAULT)
         val inflater = Inflater()
-        inflater.setInput(compressedData)
-        val buffer = ByteArray(1024)
-        val byteArrayOutputStream = ByteArrayOutputStream(compressedData.size)
-        while (!inflater.finished()) {
-            val count = inflater.inflate(buffer)
-            byteArrayOutputStream.write(buffer, 0, count)
+        try {
+            inflater.setInput(compressedData)
+            val buffer = ByteArray(8192)
+            val output = ByteArrayOutputStream(compressedData.size)
+            while (!inflater.finished()) {
+                val count = inflater.inflate(buffer)
+                require(count > 0 || inflater.finished()) { "Incomplete download metadata" }
+                require(output.size() + count <= 8 * 1024 * 1024) { "Download metadata too large" }
+                output.write(buffer, 0, count)
+            }
+            return output.toString(Charsets.UTF_8.name())
+        } finally {
+            inflater.end()
         }
-        byteArrayOutputStream.close()
-
-        return String(byteArrayOutputStream.toByteArray())
     }
 
     open fun runWorkerTask(context: Context, info: VideoInfo, taskData: OneTimeWorkRequest) {

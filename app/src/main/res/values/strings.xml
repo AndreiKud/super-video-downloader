@@ -155,6 +155,7 @@
     <string name="download_success">Success!!!</string>
     <string name="requested_format">Requested format: %1$s\n-f %2$s</string>
     <string name="format_unavailable">Format unavailable. Select a format again.</string>
+    <string name="download_metadata_error">Download details are missing or invalid. Select the video again.</string>
     <string name="download_error">Error</string>
     <string name="download_canceled">Canceled</string>
     <string name="browser_tab">Browser</string>
