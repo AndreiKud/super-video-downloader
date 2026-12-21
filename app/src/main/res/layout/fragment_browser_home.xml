@@ -114,6 +114,7 @@
                 android:layout_marginStart="6dp"
                 android:layout_weight="1"
                 android:paddingHorizontal="12dp"
+                android:textAllCaps="false"
                 android:text="@string/go" />
 
         </LinearLayout>

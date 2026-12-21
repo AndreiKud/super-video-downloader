@@ -108,7 +108,7 @@
     <string name="m3u8_threads_count">Количество потоков M3U8:</string>
     <string name="sd_app_folder">Папка приложения SD</string>
     <string name="http_proxy">HTTP Прокси</string>
-    <string name="go">НАЧАТЬ</string>
+    <string name="go">Начать</string>
     <string name="force_stream_downloading">Скачивать MP4 загрузки как трансляции (для обычных (не m3u8 или mpd) живых передач</string>
     <string name="force_stream_detection">Принудительное определение трансляций (определение ссылок с размером содержимого -1, иногда используемого для MP4 живых передач)</string>
     <string name="is_always_remux_regular_downloads">Всегда перекодировать все обычные скачивания в MP4</string>
