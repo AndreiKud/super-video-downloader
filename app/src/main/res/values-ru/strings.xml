@@ -149,6 +149,8 @@
     <string name="download_metadata_error">Данные загрузки отсутствуют или повреждены. Выберите видео заново.</string>
     <string name="download_output_missing">Не удалось найти готовый файл.</string>
     <string name="download_tracks_missing">Не удалось подтвердить наличие видео и звука в файле.</string>
+    <string name="quality_variant">Вариант %1$d</string>
+    <string name="quality_audio">Аудио</string>
     <string name="download_error">Ошибка</string>
     <string name="download_canceled">Отменено</string>
     <string name="browser_tab">Браузер</string>

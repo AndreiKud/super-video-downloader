@@ -126,7 +126,8 @@ class VideoInfoAdapter(
                 candidatesList.adapter = CandidatesListRecyclerViewAdapter(
                     info,
                     model.selectedFormats,
-                    candidateFormatListener
+                    candidateFormatListener,
+                    model::resolveTrack
                 )
 
                 audioOnlyCheckbox.setOnCheckedChangeListener(null)

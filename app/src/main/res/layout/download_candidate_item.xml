@@ -46,13 +46,14 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:gravity="center"
-            android:minWidth="80dp"
+            android:minWidth="116dp"
             android:orientation="vertical"
             android:padding="12dp"
             android:importantForAccessibility="no">
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/tv_title"
+                android:layout_marginHorizontal="18dp"
                 style="@style/TextAppearance.Material3.TitleMedium"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -68,7 +69,8 @@
                 android:layout_marginTop="4dp"
                 android:duplicateParentState="true"
                 android:textColor="?attr/colorOnSurfaceVariant"
-                tools:text="vcodec: mp4\n12.5 MB" />
+                android:gravity="center"
+                tools:text="avc1\n12.5 MB" />
         </LinearLayout>
 
     </com.google.android.material.card.MaterialCardView>
