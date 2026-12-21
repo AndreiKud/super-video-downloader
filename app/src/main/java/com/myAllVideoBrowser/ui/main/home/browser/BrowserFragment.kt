@@ -25,7 +25,6 @@ import androidx.databinding.Observable
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.viewpager2.adapter.FragmentStateAdapter
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -37,24 +36,20 @@ import com.myAllVideoBrowser.ui.main.base.BaseFragment
 import com.myAllVideoBrowser.ui.main.history.HistoryViewModel
 import com.myAllVideoBrowser.ui.main.home.MainActivity
 import com.myAllVideoBrowser.ui.main.home.MainViewModel
-import com.myAllVideoBrowser.ui.main.home.browser.detectedVideos.GlobalVideoDetectionModel
+import com.myAllVideoBrowser.ui.main.home.browser.detectedVideos.VideoDetectionTabViewModel
 import com.myAllVideoBrowser.ui.main.home.browser.homeTab.BrowserHomeFragment
 import com.myAllVideoBrowser.ui.main.home.browser.webTab.WebTab
 import com.myAllVideoBrowser.ui.main.home.browser.webTab.WebTabFragment
 import com.myAllVideoBrowser.ui.main.progress.WrapContentLinearLayoutManager
-import com.myAllVideoBrowser.ui.main.settings.SettingsViewModel
 import com.myAllVideoBrowser.util.*
 import com.myAllVideoBrowser.util.proxy_utils.CustomProxyController
-import com.myAllVideoBrowser.util.proxy_utils.OkHttpProxyClient
 import com.myAllVideoBrowser.util.proxy_utils.proxy_manager.ProxyManager
 import io.reactivex.rxjava3.disposables.CompositeDisposable
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 
 interface BrowserServicesProvider : TabManagerProvider, PageTabProvider, HistoryProvider,
-    WorkerEventProvider, CurrentTabIndexProvider
+    WorkerDetectorProvider, CurrentTabIndexProvider
 
 interface TabManagerProvider {
     fun getOpenTabEvent(): SingleLiveEvent<WebTab>
@@ -74,10 +69,8 @@ interface HistoryProvider {
     fun getHistoryVModel(): HistoryViewModel
 }
 
-interface WorkerEventProvider {
-    fun getWorkerM3u8MpdEvent(): LiveData<DownloadButtonState>
-
-    fun getWorkerMP4Event(): LiveData<DownloadButtonState>
+interface WorkerDetectorProvider {
+    fun setWorkerDetector(detector: VideoDetectionTabViewModel, active: Boolean)
 }
 
 interface CurrentTabIndexProvider {
@@ -120,9 +113,6 @@ class BrowserFragment : BaseFragment(), BrowserServicesProvider {
     @Inject
     lateinit var sharedPrefHelper: SharedPrefHelper
 
-    @Inject
-    lateinit var okHttpProxyClient: OkHttpProxyClient
-
     @VisibleForTesting
     internal lateinit var dataBinding: FragmentBrowserBinding
 
@@ -132,9 +122,13 @@ class BrowserFragment : BaseFragment(), BrowserServicesProvider {
 
     private lateinit var historyModel: HistoryViewModel
 
-    private lateinit var settingsModel: SettingsViewModel
+    @Volatile
+    private var workerDetector: VideoDetectionTabViewModel? = null
 
-    private lateinit var videoDetectionModel: GlobalVideoDetectionModel
+    override fun setWorkerDetector(detector: VideoDetectionTabViewModel, active: Boolean) {
+        if (active) workerDetector = detector
+        else if (workerDetector === detector) workerDetector = null
+    }
 
     private val compositeDisposable = CompositeDisposable()
 
@@ -148,55 +142,8 @@ class BrowserFragment : BaseFragment(), BrowserServicesProvider {
 
     private val serviceWorkerClient = object : ServiceWorkerClient() {
         override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? {
-            val url = request.url.toString()
-
-            if (CustomWebViewClient.isBotChallengeOrCaptcha(url)) {
-                return super.shouldInterceptRequest(request)
-            }
-
-            if (!::settingsModel.isInitialized || !::videoDetectionModel.isInitialized) {
-                return super.shouldInterceptRequest(request)
-            }
-
-            val isM3u8Check = settingsModel.isCheckIfEveryRequestOnM3u8.get()
-            val isMp4Check = settingsModel.getIsCheckEveryRequestOnMp4Video().get()
-            val isCheckOnAudio = settingsModel.isCheckOnAudio.get()
-
-            if (isM3u8Check || isMp4Check) {
-                val requestWithCookies = request.let { resourceRequest ->
-                    try {
-                        CookieUtils.webResourceRequestToOkHttpRequest(
-                            resourceRequest
-                        )
-                    } catch (_: Throwable) {
-                        null
-                    }
-                }
-
-                val contentType = VideoUtils.getContentTypeByUrl(
-                    url, requestWithCookies?.headers, okHttpProxyClient
-                )
-
-                if (contentType == ContentType.MPD || contentType == ContentType.M3U8 || url.contains(
-                        ".m3u8"
-                    ) || url.contains(
-                        ".mpd"
-                    ) || url.contains(".txt")
-                ) {
-                    lifecycleScope.launch(Dispatchers.Main) {
-                        if (requestWithCookies != null && isM3u8Check) {
-                            videoDetectionModel.verifyLinkStatus(requestWithCookies, "", true)
-                        }
-                    }
-                } else if (contentType == ContentType.VIDEO && isMp4Check || contentType == ContentType.AUDIO && isCheckOnAudio) {
-                    videoDetectionModel.checkRegularVideoOrAudio(
-                        requestWithCookies,
-                        isCheckOnAudio,
-                        isMp4Check
-                    )
-                }
-            }
-
+            // Service workers have no WebView handle. Capture the active tab before starting work.
+            workerDetector?.intercept(request, worker = true)
             return super.shouldInterceptRequest(request)
         }
     }
@@ -274,12 +221,7 @@ class BrowserFragment : BaseFragment(), BrowserServicesProvider {
         mainViewModel = mainActivity.mainViewModel
         browserViewModel = ViewModelProvider(this, viewModelFactory)[BrowserViewModel::class.java]
         historyModel = mainActivity.historyViewModel
-        videoDetectionModel =
-            ViewModelProvider(this, viewModelFactory)[GlobalVideoDetectionModel::class.java]
-
-        videoDetectionModel.settingsModel = mainActivity.settingsViewModel
         browserViewModel.settingsModel = mainActivity.settingsViewModel
-        settingsModel = mainActivity.settingsViewModel
 
         if (ProxyManager.isProxySupported()) {
             try {
@@ -322,11 +264,6 @@ class BrowserFragment : BaseFragment(), BrowserServicesProvider {
             onBackPressed()
         }
 
-        videoDetectionModel.downloadButtonState.observe(viewLifecycleOwner) { state ->
-            browserViewModel.setM3U8Event(state)
-        }
-
-
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             if (ContextCompat.checkSelfPermission(
                     mainActivity, Manifest.permission.WRITE_EXTERNAL_STORAGE
@@ -358,20 +295,12 @@ class BrowserFragment : BaseFragment(), BrowserServicesProvider {
     override fun onDestroyView() {
         super.onDestroyView()
         browserViewModel.stop()
-        videoDetectionModel.stop()
+        workerDetector = null
         compositeDisposable.clear()
     }
 
     override fun getHistoryVModel(): HistoryViewModel {
         return this.historyModel
-    }
-
-    override fun getWorkerM3u8MpdEvent(): LiveData<DownloadButtonState> {
-        return browserViewModel.workerM3u8MpdEvent
-    }
-
-    override fun getWorkerMP4Event(): LiveData<DownloadButtonState> {
-        return browserViewModel.workerMP4Event
     }
 
     override fun getCurrentTabIndex(): LiveData<Int> {

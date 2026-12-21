@@ -15,17 +15,13 @@ import com.myAllVideoBrowser.ui.main.history.HistoryViewModel
 import com.myAllVideoBrowser.ui.main.settings.SettingsViewModel
 import com.myAllVideoBrowser.util.FaviconUtils
 import com.myAllVideoBrowser.util.proxy_utils.CustomProxyController
-import com.myAllVideoBrowser.util.proxy_utils.OkHttpProxyClient
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.myAllVideoBrowser.R
-import com.myAllVideoBrowser.ui.main.home.browser.detectedVideos.IVideoDetector
+import com.myAllVideoBrowser.ui.main.home.browser.detectedVideos.VideoDetectionTabViewModel
 import com.myAllVideoBrowser.ui.main.home.browser.webTab.WebTab
 import com.myAllVideoBrowser.ui.main.home.browser.webTab.WebTabViewModel
-import com.myAllVideoBrowser.util.CookieUtils
 import com.myAllVideoBrowser.util.SingleLiveEvent
-import com.myAllVideoBrowser.util.VideoUtils
 import com.myAllVideoBrowser.util.get
-import io.reactivex.rxjava3.disposables.Disposable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 import java.io.ByteArrayInputStream
@@ -233,8 +229,10 @@ val injectJsDetector = """
                         setIfMissing("Origin", win.location.origin);
                     }
 
-                    if (document && document.cookie) {
-                        setIfMissing("Cookie", document.cookie);
+                    if (extraContext && extraContext.url &&
+                        new URL(extraContext.url, win.location.href).origin === win.location.origin &&
+                        win.document.cookie) {
+                        setIfMissing("Cookie", win.document.cookie);
                     }
 
                     setIfMissing("Accept", "*/*");
@@ -300,7 +298,7 @@ val injectJsDetector = """
             function notifyAndroid(url, headersObj, body) {
                 try {
                     var bridge = win.AndroidBridge || window.AndroidBridge;
-                    if (bridge && bridge.onManifest) {
+                    if (body && body.length <= manifestLimit && bridge && bridge.onManifest) {
                         bridge.onManifest(
                             url,
                             JSON.stringify(headersObj || {}),
@@ -443,11 +441,7 @@ val injectJsDetector = """
                 var respHeaders = headersPayload.response || {};
                 var contentType = respHeaders['content-type'] || respHeaders['Content-Type'] || '';
 
-                if (isManifestUrlOrContent(url, contentType, null)) {
-                    console.log('MANIFEST_MATCHED: ' + url);
-                    notifyAndroid(url, headersPayload, '');
-                    return;
-                }
+                if (isManifestUrlOrContent(url, contentType, null)) return;
 
                 if (isVideoUrlOrType(url, contentType)) {
                     console.log('VIDEO_MATCHED: ' + url);
@@ -458,12 +452,43 @@ val injectJsDetector = """
                 }
             }
 
+            // Reading an unbounded clone of a media response can stall the entire page.
+            var manifestLimit = 4 * 1024 * 1024;
+            function mayContainPlaylist(url, headers) {
+                var type = (headers['content-type'] || headers['Content-Type'] || '').toLowerCase();
+                var size = Number(headers['content-length'] || headers['Content-Length'] || 0);
+                if (size > manifestLimit || isSegmentUrl(url)) return false;
+                if (isManifestUrlOrContent(url, type, null)) return true;
+                return !type || /octet-stream|text\/plain|application\/xml|text\/xml/.test(type);
+            }
+
+            async function readPlaylist(response, url, payload) {
+                if (!response.body || !mayContainPlaylist(url, payload.response)) return;
+                var reader = response.clone().body.getReader();
+                var decoder = new TextDecoder('utf-8');
+                var text = '';
+                var size = 0;
+                try {
+                    while (true) {
+                        var chunk = await reader.read();
+                        if (chunk.done) break;
+                        size += chunk.value.byteLength;
+                        if (size > manifestLimit) return;
+                        text += decoder.decode(chunk.value, {stream: true});
+                        if (size >= 2048 && !/^\s*(#EXTM3U|<)/.test(text)) return;
+                    }
+                    checkContentAndNotify(url, payload, text + decoder.decode());
+                } finally {
+                    reader.cancel().catch(function() {});
+                }
+            }
+
             function getXhrResponseText(xhr) {
                 try {
                     if (!xhr.responseType || xhr.responseType === 'text' || xhr.responseType === '') {
                         return xhr.responseText || '';
                     }
-                    if (xhr.responseType === 'arraybuffer' && xhr.response) {
+                    if (xhr.responseType === 'arraybuffer' && xhr.response && xhr.response.byteLength <= manifestLimit) {
                         return new TextDecoder("utf-8").decode(xhr.response);
                     }
                 } catch (e) {}
@@ -496,6 +521,7 @@ val injectJsDetector = """
                 var oldOpen = win.XMLHttpRequest.prototype.open;
                 win.XMLHttpRequest.prototype.open = function(method, url) {
                     this._url = url ? url.toString() : '';
+                    this._headersChecked = this._bodyChecked = false;
                     this._headers = {};
                     return oldOpen.apply(this, arguments);
                 };
@@ -515,7 +541,7 @@ val injectJsDetector = """
                         if (self.readyState >= 2 && !self._headersChecked) {
                             self._headersChecked = true;
                             try {
-                                var finalUrl = self._url || self.responseURL || '';
+                                var finalUrl = self.responseURL || self._url || '';
                                 var respHeaders = getXhrResponseHeaders(self);
                                 var headerPayload = getHeaderPayload(
                                     self._headers,
@@ -526,11 +552,14 @@ val injectJsDetector = """
                                 checkUrlOrHeadersAndNotify(finalUrl, headerPayload);
                             } catch (e) {}
                         }
-                        if (self.readyState === 4) {
+                        if (self.readyState === 4 && !self._bodyChecked) {
+                            self._bodyChecked = true;
                             try {
-                                var finalUrl = self._url || self.responseURL || '';
-                                var text = getXhrResponseText(self);
+                                var finalUrl = self.responseURL || self._url || '';
                                 var respHeaders = getXhrResponseHeaders(self);
+                                if (!mayContainPlaylist(finalUrl, respHeaders)) return;
+                                var text = getXhrResponseText(self);
+                                if (!text || text.length > manifestLimit) return;
                                 var headerPayload = getHeaderPayload(
                                     self._headers,
                                     respHeaders,
@@ -602,11 +631,7 @@ val injectJsDetector = """
                                 );
                                 checkUrlOrHeadersAndNotify(finalUrl, headerPayload);
 
-                                if (response.clone) {
-                                    response.clone().text().then(function(text) {
-                                        checkContentAndNotify(finalUrl, headerPayload, text);
-                                    }).catch(function() {});
-                                }
+                                readPlaylist(response, finalUrl, headerPayload).catch(function() {});
                             }
                         } catch (e) {}
                         return response;
@@ -650,7 +675,7 @@ val injectJsDetector = """
                                             var text = '';
                                             if (typeof data === 'string') {
                                                 text = data;
-                                            } else if (data && data instanceof ArrayBuffer) {
+                                            } else if (data instanceof ArrayBuffer && data.byteLength <= manifestLimit && !isSegmentUrl(url)) {
                                                 text = new TextDecoder("utf-8").decode(data);
                                             }
                                             checkContentAndNotify(url, getHeaderPayload(null, null, "hls.js", {
@@ -788,20 +813,11 @@ val injectJsDetector = """
 })();
 """.trimIndent()
 
-enum class ContentType {
-    M3U8,
-    MPD,
-    VIDEO,
-    AUDIO,
-    OTHER
-}
-
 class CustomWebViewClient(
     private val tabViewModel: WebTabViewModel,
     private val settingsModel: SettingsViewModel,
-    private val videoDetectionModel: IVideoDetector,
+    private val videoDetectionModel: VideoDetectionTabViewModel,
     private val historyModel: HistoryViewModel,
-    private val okHttpProxyClient: OkHttpProxyClient,
     private val updateTabEvent: SingleLiveEvent<WebTab>,
     private val pageTabProvider: PageTabProvider,
     private val proxyController: CustomProxyController,
@@ -810,8 +826,6 @@ class CustomWebViewClient(
     var videoAlert: MaterialAlertDialogBuilder? = null
     private var lastSavedHistoryUrl: String = ""
     private var lastSavedTitleHistory: String = ""
-    private var lastRegularCheckUrl = ""
-    private val regularJobsStorage: MutableMap<String, List<Disposable>> = mutableMapOf()
     private var approvedUrl: String? = null
 
     companion object {
@@ -857,16 +871,14 @@ class CustomWebViewClient(
         val title = tabViewModel.currentTitle.get()
         val userAgent = view?.settings?.userAgentString ?: tabViewModel.userAgent.get()
 
+        if (url != null) {
+            videoDetectionModel.onStartPage(url, userAgent ?: BrowserFragment.MOBILE_USER_AGENT)
+        }
         if (url != null && lastSavedHistoryUrl != url) {
             historyModel.viewModelScope.launch(historyModel.executorSingleHistory) {
                 val faviconUrl = FaviconUtils.getFaviconUrl(url)
                 saveUrlToHistory(url, faviconUrl, viewTitle ?: title)
 
-                videoDetectionModel.onStartPage(
-                    url,
-                    userAgent
-                        ?: BrowserFragment.MOBILE_USER_AGENT
-                )
                 tabViewModel.onUpdateVisitedHistory(
                     url,
                     title,
@@ -942,72 +954,7 @@ class CustomWebViewClient(
         }
 
 
-        val isCheckM3u8 = settingsModel.isCheckIfEveryRequestOnM3u8.get()
-        val isCheckOnMp4 = settingsModel.getIsCheckEveryRequestOnMp4Video().get()
-        val isCheckOnAudio = settingsModel.isCheckOnAudio.get()
-        val isExperimentalDetectionOn = settingsModel.isUseExperimentalDetection.get()
-
-        if ((isCheckOnMp4 || isCheckM3u8 || isCheckOnAudio) && !isExperimentalDetectionOn) {
-            val requestWithCookies = request.let { resourceRequest ->
-                try {
-                    CookieUtils.webResourceRequestToOkHttpRequest(resourceRequest)
-                } catch (_: Throwable) {
-                    null
-                }
-            }
-
-            val contentType =
-                VideoUtils.getContentTypeByUrl(url, requestWithCookies?.headers, okHttpProxyClient)
-            val isInterruptIntreceptedResources =
-                settingsModel.isInterruptIntreceptedResources.get()
-            when {
-
-                contentType == ContentType.M3U8 || contentType == ContentType.MPD || url.contains(".m3u8") || url.contains(
-                    ".mpd"
-                ) || (url.contains(".txt") && url.contains("hentaihaven")) -> {
-                    val isM3u8 =
-                        ContentType.M3U8 == contentType || (url.contains(".txt")) || url.contains(".m3u8")
-                    val isMpd = ContentType.MPD == contentType || url.contains(".mpd")
-
-                    if (requestWithCookies != null && isCheckM3u8) {
-                        videoDetectionModel.verifyLinkStatus(
-                            requestWithCookies, tabViewModel.currentTitle.get(), isM3u8, isMpd
-                        )
-                    }
-                    if (isInterruptIntreceptedResources) {
-                        return emptyResponse()
-                    }
-                }
-
-                else -> {
-                    if ((isCheckOnMp4 || isCheckOnAudio) && contentType != ContentType.OTHER) {
-                        val disposable = videoDetectionModel.checkRegularVideoOrAudio(
-                            requestWithCookies,
-                            isCheckOnAudio,
-                            isCheckOnMp4
-                        )
-
-                        val currentUrl = tabViewModel.tabUrlInput.get() ?: ""
-                        if (currentUrl != lastRegularCheckUrl) {
-                            regularJobsStorage[lastRegularCheckUrl]?.forEach {
-                                it.dispose()
-                            }
-                            regularJobsStorage.remove(lastRegularCheckUrl)
-                            lastRegularCheckUrl = currentUrl
-                        }
-                        if (disposable != null) {
-                            val overall = mutableListOf<Disposable>()
-                            overall.addAll(regularJobsStorage[currentUrl]?.toList() ?: emptyList())
-                            overall.add(disposable)
-                            regularJobsStorage[currentUrl] = overall
-                        }
-                        if (isInterruptIntreceptedResources) {
-                            return emptyResponse()
-                        }
-                    }
-                }
-            }
-        }
+        if (videoDetectionModel.intercept(request)) return emptyResponse()
 
         return super.shouldInterceptRequest(
             view, request
@@ -1030,6 +977,7 @@ class CustomWebViewClient(
             view,
             id = pageTab.id
         )
+        videoDetectionModel.onStartPage(url, view.settings.userAgentString ?: BrowserFragment.MOBILE_USER_AGENT)
         tabViewModel.onStartPage(url, view.title)
     }
 

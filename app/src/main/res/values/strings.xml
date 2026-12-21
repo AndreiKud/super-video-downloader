@@ -135,7 +135,7 @@
     <string name="proxy_service_channel_description">Background proxy worker.</string>
     <string name="settings_detection">Detection Settings</string>
     <string name="settings_downloading">Downloading Settings</string>
-    <string name="use_legacy_m3u8_detection">Use youtube-dlp for m3u8/mpd detection</string>
+    <string name="use_legacy_m3u8_detection">Check M3U8/MPD with yt-dlp in the background</string>
     <string name="playback_channel_name">Playback</string>
     <string name="video_move_downloads">Move Downloads</string>
     <string name="video_move_private">Move to Private</string>
@@ -231,7 +231,7 @@
     <string name="setting_explanation_check_every_m3u8">Monitors network requests for HLS (M3U8) and DASH (MPD) video streaming playlists.</string>
     <string name="setting_explanation_check_every_audio">Monitors network requests to detect audio streams and sound files on web pages.</string>
     <string name="setting_explanation_force_stream_detection">Forces detection of media streams with unknown or missing content length headers (commonly used by live streams).</string>
-    <string name="setting_explanation_use_legacy_m3u8_detection">Uses the youtube-dlp engine to extract M3U8 and MPD streaming video links from web pages. (Otherwise SuperX detector will be used)</string>
+    <string name="setting_explanation_use_legacy_m3u8_detection">The built-in parser shows streams immediately. In the background, yt-dlp looks for additional formats and handles complex playlists.</string>
     <string name="use_experimental_detection">Use experimental detection</string>
     <string name="setting_explanation_use_experimental_detection">Enables experimental detection features for advanced video stream discovery and processing. This mode has not been detecting as much as usual detection mode, but it can detect things, that usual detector missing. if usual detection not working for your web-site, you can try this. Also, this mode more hard to detect, that you try to download something, it\'s not sending any additional requests to server for video checking</string>
     <string name="setting_explanation_adblock_settings">Opens settings to manage ad-blocking filter lists and custom blocking rules.</string>

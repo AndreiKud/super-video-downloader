@@ -7,7 +7,6 @@ import com.myAllVideoBrowser.ui.main.history.HistoryViewModel
 import com.myAllVideoBrowser.ui.main.home.browser.BrowserViewModel
 import com.myAllVideoBrowser.ui.main.home.MainViewModel
 import com.myAllVideoBrowser.ui.main.home.browser.homeTab.BrowserHomeViewModel
-import com.myAllVideoBrowser.ui.main.home.browser.detectedVideos.GlobalVideoDetectionModel
 import com.myAllVideoBrowser.ui.main.home.browser.webTab.WebTabViewModel
 import com.myAllVideoBrowser.ui.main.home.browser.detectedVideos.VideoDetectionTabViewModel
 import com.myAllVideoBrowser.ui.main.player.VideoPlayerViewModel
@@ -84,11 +83,6 @@ abstract class ViewModelModule {
     @IntoMap
     @ViewModelKey(BrowserHomeViewModel::class)
     abstract fun bindBrowserHomeViewModel(viewModel: BrowserHomeViewModel): ViewModel
-
-    @Binds
-    @IntoMap
-    @ViewModelKey(GlobalVideoDetectionModel::class)
-    abstract fun bindVideoDetectionAlgViewModel(viewModel: GlobalVideoDetectionModel): ViewModel
 
     @Binds
     @IntoMap

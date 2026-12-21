@@ -1,25 +1,15 @@
 package com.myAllVideoBrowser.util
 
-import android.annotation.SuppressLint
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.os.Build
-import android.webkit.CookieManager
-import android.webkit.WebResourceRequest
 import com.google.common.net.InternetDomainName
 import com.myAllVideoBrowser.ui.main.home.browser.BrowserFragment
 import com.yausername.youtubedl_android.YoutubeDLRequest
-import okhttp3.Headers
-import okhttp3.Headers.Companion.toHeaders
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.Request
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.Date
 import androidx.core.net.toUri
-import androidx.webkit.WebViewFeature
 
 
 object CookieUtils {
@@ -27,31 +17,6 @@ object CookieUtils {
         "${ContextUtils.getApplicationContext().filesDir.parentFile}/app_webview/Default/"
     val chromeDefaultPathApi28Less =
         "${ContextUtils.getApplicationContext().filesDir.parentFile}/app_webview/"
-
-    @SuppressLint("WrongConstant")
-    fun webResourceRequestToOkHttpRequest(webResourceRequest: WebResourceRequest): Request? {
-        val url = webResourceRequest.url.toString().toHttpUrlOrNull() ?: return null
-        val method = webResourceRequest.method
-        val requestHeaders = webResourceRequest.requestHeaders.toMutableMap()
-
-        val requestBuilder = Request.Builder()
-            .url(url)
-            .headers(requestHeaders.toHeaders())
-
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.COOKIE_INTERCEPT)) {
-            val cookieManager = CookieManager.getInstance()
-            val targetHost = url.host
-            val targetHostCookies = cookieManager.getCookie("https://$targetHost") ?: ""
-
-            if (requestHeaders["Cookie"] == null && targetHostCookies.isNotEmpty()) {
-                requestBuilder.addHeader("Cookie", targetHostCookies)
-            }
-        }
-
-        requestBuilder.method(method, null)
-
-        return requestBuilder.build()
-    }
 
     fun addCookiesToRequest(
         url: String,
@@ -103,47 +68,6 @@ object CookieUtils {
             .replace("\r", "")
             .replace(Regex("[\\p{Cntrl}&&[^\r\n\t]]"), "")
             .trim()
-    }
-
-    fun getFinalRedirectURL(url: URL, headers: Map<String, String>): Pair<URL, Headers>? {
-        val currentHeaders = headers.toMutableMap()
-
-        try {
-            val con = url.openConnection() as HttpURLConnection
-            con.instanceFollowRedirects = false
-            for (header in currentHeaders) con.setRequestProperty(header.key, header.value)
-            try {
-                con.connect()
-            } catch (e: Throwable) {
-                AppLogger.d("Connection error during redirect: ${e.message}")
-                return Pair(url, currentHeaders.toHeaders())
-            }
-
-            val resCode = con.responseCode
-            if (resCode == HttpURLConnection.HTTP_SEE_OTHER || resCode == HttpURLConnection.HTTP_MOVED_PERM || resCode == HttpURLConnection.HTTP_MOVED_TEMP) {
-                var location =
-                    con.getHeaderField("Location") ?: return Pair(url, currentHeaders.toHeaders())
-                location = sanitizeUrlOrText(location)
-
-                val origin = con.getHeaderField("Access-Control-Allow-Origin")
-
-                if (location.startsWith("/")) {
-                    location = if (location.startsWith("//")) {
-                        url.protocol + "://" + location.replace("//", "")
-                    } else {
-                        url.protocol + "://" + url.host + location
-                    }
-                }
-                if (origin != null) {
-                    currentHeaders["Referer"] = sanitizeUrlOrText(origin)
-                }
-                return getFinalRedirectURL(URL(location), currentHeaders)
-            }
-        } catch (e: Throwable) {
-            AppLogger.d("Redirect resolution error: ${e.message}")
-        }
-
-        return Pair(url, currentHeaders.toHeaders())
     }
 
     private fun readCookiesForUrlFromDb(url: String): String {

@@ -45,18 +45,16 @@ import com.myAllVideoBrowser.ui.main.home.browser.BrowserListener
 import com.myAllVideoBrowser.ui.main.home.browser.CurrentTabIndexProvider
 import com.myAllVideoBrowser.ui.main.home.browser.CustomWebChromeClient
 import com.myAllVideoBrowser.ui.main.home.browser.CustomWebViewClient
-import com.myAllVideoBrowser.ui.main.home.browser.DownloadButtonStateCanDownload
-import com.myAllVideoBrowser.ui.main.home.browser.DownloadButtonStateCanNotDownload
-import com.myAllVideoBrowser.ui.main.home.browser.DownloadButtonStateLoading
 import com.myAllVideoBrowser.ui.main.home.browser.HOME_TAB_INDEX
 import com.myAllVideoBrowser.ui.main.home.browser.HistoryProvider
 import com.myAllVideoBrowser.ui.main.home.browser.PageTabProvider
 import com.myAllVideoBrowser.ui.main.home.browser.TAB_INDEX_KEY
 import com.myAllVideoBrowser.ui.main.home.browser.TabManagerProvider
 import com.myAllVideoBrowser.ui.main.home.browser.JsWebBridge
-import com.myAllVideoBrowser.ui.main.home.browser.WorkerEventProvider
+import com.myAllVideoBrowser.ui.main.home.browser.WorkerDetectorProvider
 import com.myAllVideoBrowser.ui.main.home.browser.adblocker.AdBlockEngine
 import com.myAllVideoBrowser.ui.main.home.browser.detectedVideos.DetectedVideosTabFragment
+import com.myAllVideoBrowser.ui.main.home.browser.detectedVideos.MediaProbe
 import com.myAllVideoBrowser.ui.main.home.browser.detectedVideos.VideoDetectionTabViewModel
 import com.myAllVideoBrowser.ui.main.home.browser.disableWebRtcJs
 import com.myAllVideoBrowser.ui.main.home.browser.injectJsDetector
@@ -65,7 +63,6 @@ import com.myAllVideoBrowser.ui.main.player.VideoPlayerActivity
 import com.myAllVideoBrowser.ui.main.player.VideoPlayerFragment
 import com.myAllVideoBrowser.util.AppLogger
 import com.myAllVideoBrowser.util.AppUtil
-import com.myAllVideoBrowser.util.DetectionLogger
 import com.myAllVideoBrowser.util.FileNameCleaner
 import com.myAllVideoBrowser.util.VideoUtils
 import com.myAllVideoBrowser.util.get
@@ -106,7 +103,7 @@ class WebTabFragment : BaseWebTabFragment() {
 
     private lateinit var historyProvider: HistoryProvider
 
-    private lateinit var workerEventProvider: WorkerEventProvider
+    private lateinit var workerDetectorProvider: WorkerDetectorProvider
 
     private lateinit var currentTabIndexProvider: CurrentTabIndexProvider
 
@@ -135,7 +132,7 @@ class WebTabFragment : BaseWebTabFragment() {
         tabManagerProvider = mainActivity.mainViewModel.browserServicesProvider!!
         pageTabProvider = mainActivity.mainViewModel.browserServicesProvider!!
         historyProvider = mainActivity.mainViewModel.browserServicesProvider!!
-        workerEventProvider = mainActivity.mainViewModel.browserServicesProvider!!
+        workerDetectorProvider = mainActivity.mainViewModel.browserServicesProvider!!
         currentTabIndexProvider = mainActivity.mainViewModel.browserServicesProvider!!
 
         tabViewModel = ViewModelProvider(this, viewModelFactory)[WebTabViewModel::class]
@@ -149,7 +146,6 @@ class WebTabFragment : BaseWebTabFragment() {
         tabViewModel.setThisTabIndex(thisTabIndex)
 
         webTab = pageTabProvider.getPageTab(thisTabIndex)
-        videoDetectionTabViewModel.initialUrl = webTab.getUrl()
 
         AppLogger.d("onCreate Webview::::::::: ${webTab.getUrl()} $savedInstanceState")
         suggestionAdapter =
@@ -263,7 +259,6 @@ class WebTabFragment : BaseWebTabFragment() {
         handleIndexChangeEvent()
         handleLoadPageEvent()
         handleChangeTabFocusEvent()
-        handleWorkerEvent()
         handleOpenDetectedVideos()
         handleVideoPushed()
         tabViewModel.start()
@@ -272,6 +267,7 @@ class WebTabFragment : BaseWebTabFragment() {
 
     override fun onPause() {
         AppLogger.d("onPause Webview::::::::: ${webTab.getUrl()}")
+        workerDetectorProvider.setWorkerDetector(videoDetectionTabViewModel, false)
         super.onPause()
         onWebViewPause()
         backPressedCallback.remove()
@@ -280,6 +276,7 @@ class WebTabFragment : BaseWebTabFragment() {
     override fun onResume() {
         AppLogger.d("onResume Webview::::::::: ${webTab.getUrl()}")
         super.onResume()
+        workerDetectorProvider.setWorkerDetector(videoDetectionTabViewModel, true)
         onWebViewResume()
 
         activity?.onBackPressedDispatcher?.addCallback(
@@ -408,7 +405,6 @@ class WebTabFragment : BaseWebTabFragment() {
             mainActivity.settingsViewModel,
             videoDetectionTabViewModel,
             historyProvider.getHistoryVModel(),
-            okHttpProxyClient,
             tabManagerProvider.getUpdateTabEvent(),
             pageTabProvider,
             proxyController,
@@ -544,36 +540,6 @@ class WebTabFragment : BaseWebTabFragment() {
         }
     }
 
-    private fun handleWorkerEvent() {
-        workerEventProvider.getWorkerM3u8MpdEvent().observe(viewLifecycleOwner) { state ->
-            if (state is DownloadButtonStateCanDownload && state.info?.id?.isNotEmpty() == true) {
-                lifecycleScope.launch(Dispatchers.IO) {
-                    videoDetectionTabViewModel.pushNewVideoInfoToAll(state.info)
-                }
-                videoDetectionTabViewModel.removeM3u8Loading("m3u8")
-            }
-            if (state is DownloadButtonStateLoading) {
-                videoDetectionTabViewModel.addM3u8Loading("m3u8")
-                videoDetectionTabViewModel.setButtonState(DownloadButtonStateLoading())
-            }
-            if (state is DownloadButtonStateCanNotDownload) {
-                videoDetectionTabViewModel.removeM3u8Loading("m3u8")
-                videoDetectionTabViewModel.setButtonState(DownloadButtonStateCanNotDownload())
-            }
-        }
-
-        workerEventProvider.getWorkerMP4Event().observe(viewLifecycleOwner) { state ->
-            if (state is DownloadButtonStateCanDownload && state.info?.id?.isNotEmpty() == true) {
-                AppLogger.d("Worker MP4 event CanDownload: ${state.info.id}")
-                lifecycleScope.launch(Dispatchers.IO) {
-                    videoDetectionTabViewModel.pushNewVideoInfoToAll(state.info)
-                }
-            } else {
-                AppLogger.d("Worker MP4 event state: ${state?.javaClass?.simpleName}")
-            }
-        }
-    }
-
     private fun handleIndexChangeEvent() {
         tabManagerProvider.getTabsListChangeEvent()
             .observe(viewLifecycleOwner) { tabs ->
@@ -615,9 +581,7 @@ class WebTabFragment : BaseWebTabFragment() {
                 webTab.getWebView()?.settings?.userAgentString ?: tabViewModel.userAgent.get()
                 ?: BrowserFragment.MOBILE_USER_AGENT
             if (url != null) {
-                videoDetectionTabViewModel.viewModelScope.launch(videoDetectionTabViewModel.executorReload) {
-                    videoDetectionTabViewModel.onReloadPage(url, userAgent)
-                }
+                videoDetectionTabViewModel.onReloadPage(url, userAgent)
 
                 if (url.contains("www.facebook") && urlWasChange) {
                     tabViewModel.openPage(url)
@@ -865,45 +829,9 @@ class WebTabFragment : BaseWebTabFragment() {
             if (!isExperimentalDetection || !isM3u8MpdDetection) {
                 return@JsWebBridge
             }
-            val headersMap = VideoUtils.parseRequestHeadersToMap(headersJson)
-            val lowerUrl = url.lowercase()
-            val isM3u8 = content.contains("#EXTM3U") || lowerUrl.contains(".m3u8")
-            val isMpd = content.contains("<MPD", ignoreCase = true) || lowerUrl.contains(".mpd")
-
-            if (isM3u8) {
-                videoDetectionTabViewModel.getOfflineVideoInfo(
-                    url,
-                    content,
-                    true,
-                    false,
-                    headersMap
-                )
-            }
-            if (isMpd) {
-                videoDetectionTabViewModel.getOfflineVideoInfo(
-                    url,
-                    content,
-                    false,
-                    true,
-                    headersMap
-                )
-            }
-            if (!isM3u8 && !isMpd) {
-                videoDetectionTabViewModel.getOfflineVideoInfo(
-                    url,
-                    content,
-                    false,
-                    true,
-                    headersMap
-                )
-                videoDetectionTabViewModel.getOfflineVideoInfo(
-                    url,
-                    content,
-                    true,
-                    false,
-                    headersMap
-                )
-            }
+            videoDetectionTabViewModel.getOfflineVideoInfo(
+                url, content, VideoUtils.parseRequestHeadersToMap(headersJson)
+            )
         },
         onVideoReceived = { url, headersJson ->
             val isExperimentalDetection =
@@ -916,14 +844,6 @@ class WebTabFragment : BaseWebTabFragment() {
             }
 
             val responseHeaders = VideoUtils.parseResponseHeadersToMap(headersJson)
-            val contentLength = responseHeaders["content-length"]?.toLong() ?: 0L
-            val contentThreshold = mainActivity.settingsViewModel.videoDetectionTreshold.get()
-
-            if (contentLength < contentThreshold) {
-                DetectionLogger.log("REGULAR JS", "SKIP", url, "bellow threshold")
-                return@JsWebBridge
-            }
-
             val requestHeaders = VideoUtils.parseRequestHeadersToMap(headersJson)
             val type = VideoUtils.parseInterceptorType(headersJson)
             AppLogger.d("Video intercepted ($type)")
@@ -931,8 +851,10 @@ class WebTabFragment : BaseWebTabFragment() {
             videoDetectionTabViewModel.getVideoAudioInfoLocal(
                 url,
                 requestHeaders,
-                responseHeaders["content-type"] ?: "",
-                responseHeaders["content-length"]?.toLong() ?: 0L
+                responseHeaders["content-type"] ?: "video/",
+                MediaProbe.totalLength(
+                    responseHeaders["content-range"], responseHeaders["content-length"]?.toLongOrNull() ?: -1
+                )
             )
         },
         onAudioReceived = { url, headersJson ->
@@ -947,13 +869,15 @@ class WebTabFragment : BaseWebTabFragment() {
             val responseHeaders = VideoUtils.parseResponseHeadersToMap(headersJson)
             val type = VideoUtils.parseInterceptorType(headersJson)
 
-            AppLogger.d("Audio intercepted ($type): $url")
+            AppLogger.d("Audio intercepted ($type)")
 
             videoDetectionTabViewModel.getVideoAudioInfoLocal(
                 url,
                 requestHeaders,
-                responseHeaders["content-type"] ?: "",
-                responseHeaders["content-length"]?.toLong() ?: 0L
+                "audio/",
+                MediaProbe.totalLength(
+                    responseHeaders["content-range"], responseHeaders["content-length"]?.toLongOrNull() ?: -1
+                )
             )
         }
     )

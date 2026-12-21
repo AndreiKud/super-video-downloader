@@ -16,7 +16,7 @@
 
         <variable
             name="videoTabVModel"
-            type="com.myAllVideoBrowser.ui.main.home.browser.detectedVideos.IVideoDetector" />
+            type="com.myAllVideoBrowser.ui.main.home.browser.detectedVideos.VideoDetectionTabViewModel" />
 
         <variable
             name="browserMenuListener"
@@ -206,7 +206,7 @@
                     android:layout_height="match_parent"
                     android:layout_margin="1dp"
                     android:importantForAccessibility="no"
-                    android:visibility="@{(videoTabVModel.hasCheckLoadingsM3u8() || videoTabVModel.hasCheckLoadingsRegular()) ? View.VISIBLE : View.GONE }"
+                    android:visibility="@{videoTabVModel.checking ? View.VISIBLE : View.GONE }"
                     app:layout_constraintBottom_toBottomOf="parent"
                     app:layout_constraintEnd_toEndOf="parent"
                     app:layout_constraintTop_toTopOf="parent">
