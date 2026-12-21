@@ -153,6 +153,7 @@
     <string name="download_downloading">downloading…</string>
     <string name="download_paused">paused</string>
     <string name="download_success">Success!!!</string>
+    <string name="requested_format">Requested format: %1$s\n-f %2$s</string>
     <string name="download_error">Error</string>
     <string name="download_canceled">Canceled</string>
     <string name="browser_tab">Browser</string>

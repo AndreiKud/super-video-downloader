@@ -94,7 +94,9 @@ class NotificationsHelper(private val context: Context) {
 
                 val errorText = context.resources.getString(R.string.download_error)
                 builder.setSubText(errorText)
-                builder.setContentText("$errorText " + task.errorMessage)
+                val message = task.errorMessage?.takeIf { it.isNotBlank() } ?: errorText
+                builder.setContentText(message)
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(message))
                     .setProgress(100, taskPercent.toInt(), false)
                 builder.setOngoing(false).setSmallIcon(android.R.drawable.stat_sys_download_done)
                 builder.addAction(action)

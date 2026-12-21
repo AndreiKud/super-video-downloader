@@ -6,6 +6,7 @@
     <data>
 
         <import type="android.view.View" />
+        <import type="com.myAllVideoBrowser.util.downloaders.generic_downloader.models.VideoTaskState" />
 
         <variable
             name="progressInfo"
@@ -100,7 +101,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
                 android:ellipsize="end"
-                android:maxLines="2"
+                android:maxLines="@{progressInfo.downloadStatus == VideoTaskState.ERROR ? 8 : 2}"
                 android:text="@{progressInfo.infoLine}"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 app:layout_constraintBottom_toBottomOf="parent"

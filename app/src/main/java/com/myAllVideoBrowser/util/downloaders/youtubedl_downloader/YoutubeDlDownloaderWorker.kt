@@ -50,6 +50,7 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
     private var isDownloadOk: Boolean = false
     private var monitorProcessDisposable: Disposable? = null
     private var progressCached = 0
+    private var requestedFormatInfo: String? = null
     private var downloadJobDisposable: Disposable? = null
     private var cookieFile: File? = null
     private var lastTmpDirSize = 0L
@@ -172,8 +173,6 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
             return
         }
 
-        AppLogger.d("Start download dl:  ${vFormat.formatId} $url $task")
-
         val taskTitle = task.title
 
         hideNotifications(taskId)
@@ -197,14 +196,16 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
 
         configureYoutubedlRequest(request, vFormat, taskTitle, isContinue)
 
-        showProgress(taskId, taskTitle, 0, "Starting...", tmpFile, false)
+        val startInfo = requestedFormatInfo ?: applicationContext.getString(R.string.download_started)
+        AppLogger.d("Starting yt-dlp download $taskId: $startInfo")
+        showProgress(taskId, taskTitle, 0, startInfo, tmpFile, false)
         saveProgress(
             taskId,
             line = LineInfo(
                 taskId,
                 0.0,
                 0.0,
-                sourceLine = applicationContext.getString(R.string.download_started)
+                sourceLine = startInfo
             ),
             task.also { it.taskState = VideoTaskState.DOWNLOADING }).blockingFirst(Unit)
 
@@ -402,6 +403,18 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
         }
     }
 
+    private fun videoSelector(formatId: String?): String {
+        // Plain "best" can return a silent stream when the source has no audio.
+        val combined = "bv*[acodec!=?none]"
+        val fallback = "bv+ba/$combined"
+        if (formatId.isNullOrBlank()) return fallback
+
+        // Recheck the tracks on the current manifest, even when resuming an old selection.
+        val escaped = formatId.replace("\\", "\\\\").replace("\"", "\\\"")
+        val selected = "[format_id=\"$escaped\"]"
+        return "$combined$selected/bv$selected+ba/$fallback"
+    }
+
     private fun configureYoutubedlRequest(
         request: YoutubeDLRequest, vFormat: VideoFormatEntity, fileName: String, isContinue: Boolean
     ) {
@@ -442,12 +455,18 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
             request.addOption("--extract-audio")
             request.addOption("--audio-format", "mp3")
         } else {
-            val videoOnly = vFormat.vcodec != "none" && vFormat.acodec == "none"
-            if (videoOnly) {
-                request.addOption("-f", "${vFormat.formatId}+bestaudio")
-            } else {
-                request.addOption("-f", "${vFormat.formatId}")
-            }
+            val selector = videoSelector(vFormat.formatId)
+            request.addOption("-f", selector)
+            val details = listOfNotNull(
+                vFormat.ext?.takeIf { it.isNotBlank() },
+                vFormat.height.takeIf { it > 0 }?.let { "${it}p" }
+            ).joinToString(" ")
+            requestedFormatInfo = applicationContext.getString(
+                R.string.requested_format, listOfNotNull(
+                    vFormat.formatId?.takeIf { it.isNotBlank() },
+                    details.takeIf { it.isNotEmpty() }?.let { "($it)" }
+                ).joinToString(" ").ifEmpty { "auto" }, selector
+            )
 
             request.addOption("--recode-video", "mp4")
             request.addOption("--merge-output-format", "mp4")
@@ -708,6 +727,11 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
 
         notificationsHelper.hideNotification(taskId.hashCode())
         if (item != null) {
+            if (item.taskState == VideoTaskState.ERROR) {
+                requestedFormatInfo?.let { format ->
+                    item.errorMessage = "$format\n${item.errorMessage.orEmpty()}".trimEnd()
+                }
+            }
             showNotificationFinal(
                 taskId.hashCode(), notificationsHelper.createNotificationBuilder(item.also {
                     it.mId = taskId

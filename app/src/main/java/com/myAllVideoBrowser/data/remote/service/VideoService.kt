@@ -127,8 +127,9 @@ open class VideoServiceLocal(
                         else -> formatNote
                     }
 
-                    val vcodec = f.optString("vcodec", "none")
-                    val acodec = f.optString("acodec", "none")
+                    val vcodec = f.optString("vcodec", "unknown")
+                    val acodec = f.optString("acodec", "unknown")
+                    if (vcodec == "none" && acodec == "none") continue
 
                     val entity = VideoFormatEntity(
                         formatId = f.optString("format_id"),
@@ -165,7 +166,7 @@ open class VideoServiceLocal(
                 if (isAudioCheck) {
                     formats
                 } else {
-                    formats.filter { it.vcodec != "none" || it.acodec == "none" }
+                    formats.filter { it.vcodec != "none" }
                 }
             })
 
