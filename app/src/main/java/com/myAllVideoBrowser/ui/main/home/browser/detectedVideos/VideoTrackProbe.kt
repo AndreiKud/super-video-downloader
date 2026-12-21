@@ -7,6 +7,7 @@ import androidx.media3.common.Format
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.dash.manifest.DashManifestParser
 import androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist
+import androidx.media3.exoplayer.hls.playlist.HlsMultivariantPlaylist
 import androidx.media3.exoplayer.hls.playlist.HlsPlaylistParser
 import androidx.media3.extractor.DefaultExtractorInput
 import androidx.media3.extractor.DefaultExtractorsFactory
@@ -31,10 +32,10 @@ import javax.inject.Inject
 
 @OptIn(UnstableApi::class)
 class VideoTrackProbe @Inject constructor(private val probe: MediaProbe) {
-    private data class Sample(val url: HttpUrl, val data: ByteArray)
+    private data class Sample(val url: HttpUrl, val data: ByteArray, val totalBytes: Long)
 
     suspend fun inspect(format: VideoFormatEntity, page: String): VideoFormatEntity? {
-        val url = (format.videoOnlyUrl ?: format.url)?.toHttpUrlOrNull() ?: return null
+        val url = (format.videoOnlyUrl.knownValue() ?: format.url)?.toHttpUrlOrNull() ?: return null
         val origin = page.toHttpUrlOrNull()
         val request = Request.Builder().url(url).apply {
             for ((name, value) in format.httpHeaders.orEmpty()) {
@@ -49,16 +50,7 @@ class VideoTrackProbe @Inject constructor(private val probe: MediaProbe) {
         val first = sample(request) ?: return null
         val prefix = first.data.decodeToString(0, minOf(first.data.size, 2048))
         val track = when (MediaProbe.manifestKind(prefix)) {
-            MediaKind.HLS -> {
-                val playlist = HlsPlaylistParser().parse(first.url.toString().toUri(), first.data.inputStream())
-                    as? HlsMediaPlaylist ?: return null
-                val segment = playlist.segments.firstOrNull { !it.hasGapTag } ?: return null
-                val part = segment.initializationSegment ?: segment
-                if (part.fullSegmentEncryptionKeyUri != null || part.drmInitData != null) return null
-                val target = first.url.resolve(part.url) ?: return null
-                val bytes = sample(request.forPart(target), part.byteRangeOffset, part.byteRangeLength)
-                bytes?.let { extract(it) }
-            }
+            MediaKind.HLS -> return inspectPlaylist(format, request, first)
             MediaKind.DASH -> {
                 val manifest = DashManifestParser().parse(first.url.toString().toUri(), first.data.inputStream())
                 if (manifest.periodCount == 0) return null
@@ -74,14 +66,73 @@ class VideoTrackProbe @Inject constructor(private val probe: MediaProbe) {
                     sample(request.forPart(target), init.start, init.length)?.let { extract(it) }
                 }
             }
-            else -> extract(first)
+            else -> extract(first, request) ?: return first.totalBytes.takeIf {
+                it > 0 && format.fileSize <= 0 && format.fileSizeApproximate <= 0 &&
+                    (format.duration ?: 0) > 0
+            }?.let { format.copy(fileSize = it) }
         } ?: return null
+        return format.withTrack(track)
+    }
+
+    private fun VideoFormatEntity.withTrack(track: Format): VideoFormatEntity? {
         if (track.height <= 0) return null
-        return format.copy(
+        return copy(
             width = track.width.coerceAtLeast(0),
             height = track.height,
-            vcodec = format.vcodec.knownValue() ?: track.codecs ?: track.sampleMimeType?.substringAfter('/')
+            vcodec = vcodec.knownValue() ?: track.codecs ?: track.sampleMimeType?.substringAfter('/')
         )
+    }
+
+    private suspend fun inspectPlaylist(
+        format: VideoFormatEntity, request: Request, first: Sample
+    ): VideoFormatEntity? {
+        fun parse(sample: Sample) = HlsPlaylistParser().parse(
+            sample.url.toString().toUri(), sample.data.inputStream()
+        )
+        var source = first
+        var headers = request.forPart(source.url)
+        val playlist = when (val parsed = parse(first)) {
+            is HlsMediaPlaylist -> parsed
+            is HlsMultivariantPlaylist -> {
+                // A shared master must not assign the highest quality to every card.
+                val variant = parsed.variants.singleOrNull()
+                    ?: parsed.variants.singleOrNull {
+                        it.format.bitrate > 0 && it.format.bitrate.toLong() == format.bitrate
+                    } ?: return null
+                format.withTrack(variant.format)?.let { return it }
+                val child = variant.url.toString().toHttpUrlOrNull() ?: return null
+                headers = headers.forPart(child)
+                source = sample(headers) ?: return null
+                parse(source) as? HlsMediaPlaylist ?: return null
+            }
+            else -> return null
+        }
+        val segment = playlist.segments.firstOrNull { !it.hasGapTag && it.durationUs > 0 }
+            ?: return null
+        val part = segment.initializationSegment ?: segment
+        val target = source.url.resolve(part.url) ?: return null
+        if (part.drmInitData != null) return null
+        val canEstimate = format.tbr <= 0 && (format.bitrate ?: 0) <= 0
+        val encrypted = part.fullSegmentEncryptionKeyUri != null
+        if (encrypted && !canEstimate) return null
+        val bytes = sample(
+            headers.forPart(target), part.byteRangeOffset,
+            if (encrypted) 1L else part.byteRangeLength
+        )
+        if (!encrypted && bytes != null) extract(bytes)?.let { return format.withTrack(it) }
+
+        // A byte range belongs to one segment, while Content-Range can cover the entire movie.
+        if (!canEstimate) return null
+        val size = when {
+            segment.byteRangeLength > 0 -> segment.byteRangeLength
+            part === segment -> bytes?.totalBytes ?: return null
+            else -> {
+                val url = source.url.resolve(segment.url) ?: return null
+                sample(headers.forPart(url), length = 1)?.totalBytes ?: return null
+            }
+        }
+        if (size <= 0) return null
+        return format.copy(bitrate = (size * 8_000_000.0 / segment.durationUs).toLong())
     }
 
     private fun HttpUrl.sameOrigin(other: HttpUrl) =
@@ -106,17 +157,28 @@ class VideoTrackProbe @Inject constructor(private val probe: MediaProbe) {
             continuation.resumeWith(runCatching {
                 call.execute().use { response ->
                     if (!response.isSuccessful || (start > 0 && response.code != 206)) return@use null
-                    Sample(response.request.url, response.peekBody(limit).bytes())
+                    val range = response.header("Content-Range")
+                    if (response.code == 206 && !range?.substringBefore('-').equals("bytes $start", true)) {
+                        return@use null
+                    }
+                    val total = if (response.code == 206) {
+                        range?.substringAfterLast('/')?.toLongOrNull()
+                    } else response.body.contentLength()
+                    val data = response.peekBody(limit).bytes()
+                    if (data.isEmpty() || response.header("Content-Type")?.startsWith("text/html", true) == true) {
+                        return@use null
+                    }
+                    Sample(response.request.url, data, total ?: C.LENGTH_UNSET.toLong())
                 }
             })
         }
     }
 
-    private fun extract(sample: Sample): Format? {
+    private suspend fun extract(sample: Sample, request: Request? = null): Format? {
         val extractors = DefaultExtractorsFactory().setTsExtractorMode(TsExtractor.MODE_HLS)
             .createExtractors(sample.url.toString().toUri(), emptyMap())
-        val stream = sample.data.inputStream()
-        val input = DefaultExtractorInput(stream::read, 0, C.LENGTH_UNSET.toLong())
+        val length = if (request != null) sample.totalBytes else C.LENGTH_UNSET.toLong()
+        var input = DefaultExtractorInput(sample.data.inputStream()::read, 0, length)
         try {
             val extractor = extractors.firstOrNull {
                 try {
@@ -141,11 +203,24 @@ class VideoTrackProbe @Inject constructor(private val probe: MediaProbe) {
                 override fun seekMap(seekMap: SeekMap) = Unit
             })
             val position = PositionHolder()
+            var followedSeek = false
             repeat(512) {
                 val result = extractor.read(input, position)
-                if (video != null || result != Extractor.RESULT_CONTINUE) return video
+                if (video != null || result == Extractor.RESULT_END_OF_INPUT) return video
+                if (result == Extractor.RESULT_SEEK) {
+                    // MP4 can place its track metadata after the media payload.
+                    val offset = position.position
+                    if (request == null || followedSeek || offset <= 0 ||
+                        (length > 0 && offset >= length)) return null
+                    followedSeek = true
+                    val next = sample(request, offset) ?: return null
+                    input = DefaultExtractorInput(next.data.inputStream()::read, offset, length)
+                }
             }
             return video
+        } catch (_: IOException) {
+            // A capped sample can end inside a frame. Its total size is still useful.
+            return null
         } finally {
             extractors.forEach { it.release() }
         }

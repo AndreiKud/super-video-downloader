@@ -98,7 +98,7 @@ class VideoDetectionTabViewModel @Inject constructor(
 
     suspend fun resolveTrack(video: VideoInfo, format: VideoFormatEntity): VideoFormatEntity? {
         if (_detectedVideosList.value.orEmpty().none { it.id == video.id }) return null
-        return trackDetails.getOrPut(format.id) {
+        val pending = trackDetails.getOrPut(format.id) {
             viewModelScope.async(metadata) {
                 try {
                     withTimeoutOrNull(6_000) { trackProbe.inspect(format, video.originalUrl) }
@@ -109,7 +109,13 @@ class VideoDetectionTabViewModel @Inject constructor(
                     null
                 }
             }
-        }.await()
+        }
+        val result = pending.await()
+        // A transient failure should not disable detection when the card is opened again.
+        if (result == null && trackDetails[format.id] === pending) {
+            trackDetails.remove(format.id)
+        }
+        return result
     }
 
     private fun updateButton() {
