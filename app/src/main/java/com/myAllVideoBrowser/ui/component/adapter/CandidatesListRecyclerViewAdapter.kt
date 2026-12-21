@@ -62,6 +62,9 @@ class CandidatesListRecyclerViewAdapter(
 
     private val formats = downloadCandidates.formats.allFormats().distinctBy { it.id }
 
+    private fun VideoFormatEntity.streamAddress() = videoOnlyUrl.knownValue() ?: url
+    private val addressCounts = formats.groupingBy { it.streamAddress() }.eachCount()
+
     class CandidatesViewHolder(val binding: DownloadCandidateItemBinding) :
         RecyclerView.ViewHolder(binding.root) {
         var inspection: Job? = null
@@ -137,7 +140,9 @@ class CandidatesListRecyclerViewAdapter(
         val context = root.context
         val duration = format.duration?.takeIf { it > 0 } ?: downloadCandidates.duration
         val height = format.reportedHeight()
-        val estimate = if (height == null) format.estimatedHeight(duration) else null
+        val estimate = if (height == null) {
+            format.estimatedHeight(duration, uniqueUrl = addressCounts[format.streamAddress()] == 1)
+        } else null
         val label = when {
             format.vcodec == "none" -> context.getString(R.string.quality_audio)
             height != null -> "${height}p"

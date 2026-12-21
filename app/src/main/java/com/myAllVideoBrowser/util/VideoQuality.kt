@@ -1,8 +1,16 @@
 package com.myAllVideoBrowser.util
 
 import com.myAllVideoBrowser.data.local.room.entity.VideoFormatEntity
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
-private val resolution = Regex("""(?i)(?:\d{2,5}\s*[x×]\s*(\d{2,5})\b|\b(\d{2,4})p(?:\d{2,3})?\b)""")
+private val resolution = Regex(
+    """(?i)(?:\d{2,5}\s*[x×]\s*(\d{2,5})(?!\d)|(?<![a-z0-9])(\d{2,4})p(?:\d{2,3})?(?![a-z0-9]))"""
+)
+private val qualityKeys = setOf("height", "quality", "resolution", "res")
+private val commonHeights = setOf(144, 240, 360, 480, 540, 576, 720, 1080, 1440, 2160, 4320)
+
+private fun MatchResult.heightValue() =
+    (groups[1] ?: groups[2])?.value?.toIntOrNull()?.takeIf { it > 0 }
 
 fun String?.knownValue(): String? = this?.trim()?.takeUnless {
     it.isEmpty() || it.equals("null", true) || it.equals("unknown", true) || it.equals("none", true)
@@ -12,15 +20,32 @@ fun VideoFormatEntity.reportedHeight(): Int? {
     if (height > 0) return height
     for (field in listOf(formatNote, format, formatId)) {
         val match = resolution.find(field ?: continue) ?: continue
-        val pixels = (match.groups[1] ?: match.groups[2])?.value?.toIntOrNull()
-        if (pixels != null && pixels > 0) return pixels
+        match.heightValue()?.let { return it }
     }
     return null
 }
 
+private fun VideoFormatEntity.urlHeightHint(): Int? {
+    val address = (videoOnlyUrl.knownValue() ?: url)?.toHttpUrlOrNull() ?: return null
+    // A numeric stream ID or bitrate alone is not a resolution.
+    val hints = mutableSetOf<Int>()
+    for (segment in address.pathSegments) {
+        resolution.findAll(segment).mapNotNullTo(hints) { it.heightValue() }
+    }
+    for (key in address.queryParameterNames) {
+        if (key.lowercase() !in qualityKeys) continue
+        for (value in address.queryParameterValues(key).filterNotNull()) {
+            resolution.find(value)?.heightValue()?.let { hints.add(it) }
+            value.toIntOrNull()?.takeIf { it in commonHeights }?.let { hints.add(it) }
+        }
+    }
+    return hints.singleOrNull()?.takeIf { it in 72..8640 }
+}
+
 // This is a label for the UI only. Never feed an estimated height back into format selection.
-fun VideoFormatEntity.estimatedHeight(durationMs: Long): Int? {
+fun VideoFormatEntity.estimatedHeight(durationMs: Long, uniqueUrl: Boolean): Int? {
     if (vcodec == "none") return null
+    if (uniqueUrl) urlHeightHint()?.let { return it }
     val bytes = fileSize.takeIf { it > 0 } ?: fileSizeApproximate
     val bitsPerSecond = bitrate ?: 0L
     val kbps = when {
