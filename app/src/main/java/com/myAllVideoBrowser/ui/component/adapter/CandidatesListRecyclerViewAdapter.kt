@@ -71,21 +71,21 @@ class CandidatesListRecyclerViewAdapter(
     @SuppressLint("SetTextI18n")
     override fun onBindViewHolder(holder: CandidatesViewHolder, position: Int) {
         val formatEntity = formats[position]
-        val candidate = formatEntity.format ?: "error"
+        val candidate = formatEntity.format?.ifBlank { null } ?: formatEntity.formatId.orEmpty()
 
         with(holder.binding) {
             val selected = selectedFormat.get()?.get(downloadCandidates.id)
 
             this.videoInfo = downloadCandidates
             this.downloadCandidate = candidate
-            this.isCandidateSelected = candidate == selected
+            this.isCandidateSelected = formatEntity.id == selected
             this.tvTitle.text = getShortOfFormat(candidate, downloadCandidates.isDetectedBySuperX)
 
             this.listener = object : CandidateFormatListener {
                 override fun onSelectFormat(videoInfo: VideoInfo, format: String) {
                     val currentPosition = holder.bindingAdapterPosition
                     if (currentPosition != RecyclerView.NO_POSITION) {
-                        downloadDialogListener.onSelectFormat(videoInfo, format)
+                        downloadDialogListener.onSelectFormat(videoInfo, formatEntity.id)
                         notifyDataSetChanged()
                     }
                 }
@@ -93,7 +93,7 @@ class CandidatesListRecyclerViewAdapter(
                 override fun onFormatUrlShare(videoInfo: VideoInfo, format: String): Boolean {
                     val currentPosition = holder.bindingAdapterPosition
                     return if (currentPosition != RecyclerView.NO_POSITION) {
-                        downloadDialogListener.onFormatUrlShare(videoInfo, format)
+                        downloadDialogListener.onFormatUrlShare(videoInfo, formatEntity.id)
                     } else {
                         false
                     }
@@ -156,16 +156,7 @@ class CandidatesListRecyclerViewAdapter(
     }
 
     private fun getShortenFormats(allFormats: List<VideoFormatEntity>): List<VideoFormatEntity> {
-        val formatsMap = mutableMapOf<String, VideoFormatEntity>()
-        for (format in allFormats) {
-            formatsMap[format.format.toString()] = format
-        }
-
-        formatsMap.remove("")
-
-        formatsMap.toSortedMap()
-
-        return formatsMap.toSortedMap().values.toList().sortedBy { it.formatNote }
+        return allFormats.distinctBy { it.id }.sortedBy { it.formatNote }
     }
 
     private fun getShortOfFormat(format: String?, detectedBySuperX: Boolean): String {

@@ -325,51 +325,26 @@ class WebTabFragment : BaseWebTabFragment() {
     private fun onVideoPreviewPropagate(
         videoInfo: VideoInfo, format: String, isForce: Boolean
     ) {
-        AppLogger.d(
-            "onPreviewVideo: ${videoInfo.id} $format"
-        )
-        // start your activity by passing the intent
-        startActivity(
-            Intent(
-                requireContext(), VideoPlayerActivity::class.java
-            ).apply {
-                // you can add values(if any) to pass to the next class or avoid using `.apply`
-                val currFormat = videoInfo.formats.allFormats().filter {
-                    it.format?.contains(
-                        format
-                    ) ?: false
-                }
-
-                putExtra(VideoPlayerFragment.VIDEO_NAME, videoInfo.title)
-                if (currFormat.isNotEmpty()) {
-                    val headers = currFormat.first().httpHeaders?.let {
-                        JSONObject(
-                            currFormat.first().httpHeaders ?: emptyMap<String, String>()
-                        ).toString()
-                    } ?: "{}"
-
-                    putExtra(
-                        VideoPlayerFragment.VIDEO_URL, currFormat.first().url
-                    )
-                    val headersFinal = if (isForce) "{}" else headers
-                    putExtra(
-                        VideoPlayerFragment.VIDEO_HEADERS, headersFinal
-                    )
-                }
-            })
+        val selected = videoInfo.formats.allFormats().find { it.id == format } ?: return
+        val headers = if (isForce) "{}" else JSONObject(selected.httpHeaders.orEmpty()).toString()
+        startActivity(Intent(requireContext(), VideoPlayerActivity::class.java).apply {
+            putExtra(VideoPlayerFragment.VIDEO_NAME, videoInfo.title)
+            putExtra(VideoPlayerFragment.VIDEO_URL, selected.url)
+            putExtra(VideoPlayerFragment.VIDEO_HEADERS, headers)
+        })
     }
 
     private fun onVideoDownloadPropagate(
         videoInfo: VideoInfo, videoTitle: String, format: String
     ) {
+        val selected = videoInfo.formats.allFormats().find { it.id == format } ?: run {
+            Toast.makeText(requireContext(), R.string.format_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
         val info = videoInfo.copy(
             id = UUID.randomUUID().toString(),
             title = FileNameCleaner.cleanFileName(videoTitle),
-            formats = VideFormatEntityList(videoInfo.formats.allFormats().filter {
-                it.format?.contains(
-                    format
-                ) ?: false
-            })
+            formats = VideFormatEntityList(listOf(selected))
         )
 
         mainActivity.mainViewModel.downloadVideoEvent.value = info
@@ -850,7 +825,7 @@ class WebTabFragment : BaseWebTabFragment() {
 
         override fun onFormatUrlShare(videoInfo: VideoInfo, format: String): Boolean {
             val foundFormat = videoInfo.formats.allFormats().find { thisFormat ->
-                thisFormat.format?.contains(format) == true
+                thisFormat.id == format
             }
             if (foundFormat == null) {
                 return false

@@ -38,7 +38,7 @@ class VideoInfoAdapter(
             val currentVideoInfo = binding.videoInfo ?: return@Observer
 
             val curSelected = selectedFormatsMap[currentVideoInfo.id]
-            val foundFormat = currentVideoInfo.formats.allFormats().find { it.format == curSelected }
+            val foundFormat = currentVideoInfo.formats.allFormats().find { it.id == curSelected }
             if (foundFormat != null) {
                 model.setSelectedFormatUrl(foundFormat.url ?: "")
             }
@@ -69,17 +69,12 @@ class VideoInfoAdapter(
                 model.setFormatsTitles(titles)
 
                 val frmts = model.selectedFormats.get()?.toMutableMap() ?: mutableMapOf()
-                val selected = frmts[info.id]
-                val defaultFormat = info.formats.allFormats().lastOrNull()?.format ?: "unknown"
-                if (selected == null) {
-                    frmts[info.id] = defaultFormat
-                }
-                model.setSelectedFormats(frmts)
-
-                if (info.isRegularDownload) {
-                    model.setSelectedFormatUrl(info.firstUrlToString)
-                } else {
-                    model.setSelectedFormatUrl(info.formats.allFormats().lastOrNull()?.url ?: "")
+                val formats = info.formats.allFormats()
+                val selected = formats.find { it.id == frmts[info.id] } ?: formats.lastOrNull()
+                if (selected != null) {
+                    frmts[info.id] = selected.id
+                    model.setSelectedFormats(frmts)
+                    model.setSelectedFormatUrl(selected.url.orEmpty())
                 }
 
                 videoInfo = info
