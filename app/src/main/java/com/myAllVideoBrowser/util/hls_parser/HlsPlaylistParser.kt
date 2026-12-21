@@ -33,7 +33,17 @@ object HlsPlaylistParser {
         val alternateRenditions: List<HlsRendition>, // Audio, Subtitles, etc.
         val sessionData: List<HlsTag.SessionData>,
         override val tags: List<HlsTag>
-    ) : HlsPlaylist()
+    ) : HlsPlaylist() {
+        // Several renditions can advertise the same bandwidth with no resolution.
+        val variantsById by lazy {
+            val result = linkedMapOf<String, HlsVariant>()
+            variants.forEachIndexed { index, variant ->
+                val key = "hls-${variant.height}p-${variant.bandwidth}"
+                result[if (key in result) "$key-$index" else key] = variant
+            }
+            result
+        }
+    }
 
     data class MediaPlaylist(
         override val baseUri: String,
@@ -64,7 +74,7 @@ object HlsPlaylistParser {
         val frameRate: Float? by lazy { formatInfo["FRAME-RATE"]?.toFloatOrNull() }
         val codecs: String? by lazy { formatInfo["CODECS"] }
         val height: Int by lazy {
-            resolution?.split('x')?.getOrNull(1)?.toIntOrNull() ?: 0
+            resolution?.lowercase()?.substringAfter('x', "")?.toIntOrNull()?.coerceAtLeast(0) ?: 0
         }
     }
 

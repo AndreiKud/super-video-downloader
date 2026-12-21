@@ -1,5 +1,6 @@
 package com.myAllVideoBrowser.data.local.service
 
+import androidx.media3.common.MimeTypes
 import com.myAllVideoBrowser.data.local.model.VideoInfoWrapper
 import com.myAllVideoBrowser.data.local.room.entity.VideFormatEntityList
 import com.myAllVideoBrowser.data.local.room.entity.VideoFormatEntity
@@ -94,39 +95,32 @@ class VideoServiceSuperXLocal @Inject constructor() {
                         .filter { it.type == HlsPlaylistParser.RenditionType.AUDIO && it.url != null }
                         .groupBy { it.groupId }
 
-                manifest.variants.mapNotNullTo(formats) { variant ->
-                    val height = variant.resolution?.split("x")?.getOrNull(1)?.toIntOrNull() ?: 0
-                    val width = variant.resolution?.split("x")?.getOrNull(0)?.toIntOrNull() ?: 0
-
-                    if (width > 0 && height > 0) {
-                        val videoUrl = variant.url
-                        val audioGroupId = variant.audioGroupId
-                        val associatedAudioRendition =
-                            audioRenditionsByGroup[audioGroupId]?.firstOrNull()
-                        val audioUrl = associatedAudioRendition?.url
-
-                        VideoFormatEntity(
-                            formatId = "hls-${height}p-${variant.bandwidth}",
-                            format = "hls-${height}p-${variant.bandwidth}",
-                            formatNote = "${height}p",
-                            ext = "mp4",
-                            vcodec = variant.codecs?.substringBefore(",") ?: "unknown",
-                            acodec = associatedAudioRendition?.codecs
-                                ?: variant.codecs?.substringAfter(",", "unknown") ?: "unknown",
-                            url = manifest.baseUri,
-                            manifestUrl = manifest.baseUri,
-                            videoOnlyUrl = videoUrl,
-                            audioOnlyUrl = audioUrl,
-                            httpHeaders = headers,
-                            height = height,
-                            width = width,
-                            bitrate = variant.bandwidth + (associatedAudioRendition?.bandwidth
-                                ?: 0),
-                            duration = duration
-                        )
-                    } else {
-                        null
-                    }
+                manifest.variantsById.mapNotNullTo(formats) { (id, variant) ->
+                    val codecs = variant.codecs.orEmpty().split(',').map { it.trim() }
+                    val video = codecs.firstOrNull { MimeTypes.isVideo(MimeTypes.getMediaMimeType(it)) }
+                    val audio = codecs.firstOrNull { MimeTypes.isAudio(MimeTypes.getMediaMimeType(it)) }
+                    val height = variant.height
+                    val width = variant.resolution?.lowercase()?.substringBefore('x')?.toIntOrNull() ?: 0
+                    if (height == 0 && video == null && audio != null) return@mapNotNullTo null
+                    val rendition = audioRenditionsByGroup[variant.audioGroupId]?.firstOrNull()
+                    VideoFormatEntity(
+                        formatId = id,
+                        format = id,
+                        formatNote = height.takeIf { it > 0 }?.let { "${it}p" },
+                        ext = "mp4",
+                        vcodec = video,
+                        acodec = rendition?.codecs?.ifBlank { null } ?: audio,
+                        url = manifest.baseUri,
+                        manifestUrl = manifest.baseUri,
+                        videoOnlyUrl = variant.url,
+                        audioOnlyUrl = rendition?.url,
+                        httpHeaders = headers,
+                        height = height,
+                        width = width,
+                        fps = variant.frameRate?.toInt() ?: 0,
+                        bitrate = variant.averageBandwidth.takeIf { it > 0 } ?: variant.bandwidth,
+                        duration = duration
+                    )
                 }
             }
 
@@ -135,24 +129,16 @@ class VideoServiceSuperXLocal @Inject constructor() {
                 duration = (manifest.totalDuration * 1000).toLong()
                 isLive = !manifest.hasEndList
 
-                val inferredHeight =
-                    manifest.baseUri.substringAfterLast('-').substringBefore('.').toIntOrNull()
-                val formatString =
-                    if (inferredHeight == null) "hls-unknown" else "hls-${inferredHeight}p"
-
                 formats.add(
                     VideoFormatEntity(
                         formatId = "hls-media",
-                        format = formatString,
-                        formatNote = formatString,
+                        format = "hls-media",
                         ext = "mp4",
                         vcodec = "unknown",
                         acodec = "unknown",
                         url = manifest.baseUri,
                         manifestUrl = manifest.baseUri,
                         httpHeaders = headers,
-                        height = inferredHeight ?: 480,
-                        width = 0,
                         duration = duration
                     )
                 )
@@ -199,13 +185,11 @@ class VideoServiceSuperXLocal @Inject constructor() {
             return null
         }
 
-        val formats = allVideoRepresentations.mapNotNull { rep ->
-            if (rep.height == 0 || rep.width == 0) return@mapNotNull null
-
+        val formats = allVideoRepresentations.map { rep ->
             VideoFormatEntity(
                 formatId = "mpd-${rep.height}p-${rep.bandwidth}",
                 format = "mpd-${rep.height}p-${rep.bandwidth}",
-                formatNote = "${rep.height}p",
+                formatNote = rep.height.takeIf { it > 0 }?.let { "${it}p" },
                 ext = "mp4",
                 vcodec = rep.codecs?.substringBefore(",") ?: "unknown",
                 acodec = if (rep.codecs?.contains(',') == true) rep.codecs.substringAfter(

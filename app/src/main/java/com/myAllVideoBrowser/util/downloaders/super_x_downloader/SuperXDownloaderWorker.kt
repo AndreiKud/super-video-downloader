@@ -284,7 +284,7 @@ class SuperXDownloaderWorker(appContext: Context, workerParams: WorkerParameters
         }
 
         val selectedVideoVariant =
-            initialPlaylist.variants.find { "hls-${it.height}p-${it.bandwidth}" == selectedFormatId }
+            initialPlaylist.variantsById[selectedFormatId]
         val selectedAudioRendition =
             initialPlaylist.alternateRenditions.find { it.type == HlsPlaylistParser.RenditionType.AUDIO && "hls-audio-${it.groupId}-${it.name}" == selectedFormatId }
 
@@ -704,9 +704,7 @@ class SuperXDownloaderWorker(appContext: Context, workerParams: WorkerParameters
         }
 
         // 2. Find the selected video or audio variant from the Master Playlist.
-        val selectedVideoVariant = initialPlaylist.variants.find { variant ->
-            "hls-${variant.height}p-${variant.bandwidth}" == selectedFormatId
-        }
+        val selectedVideoVariant = initialPlaylist.variantsById[selectedFormatId]
 
         val selectedAudioRendition = initialPlaylist.alternateRenditions.find { rendition ->
             rendition.type == HlsPlaylistParser.RenditionType.AUDIO && "hls-audio-${rendition.groupId}-${rendition.name}" == selectedFormatId

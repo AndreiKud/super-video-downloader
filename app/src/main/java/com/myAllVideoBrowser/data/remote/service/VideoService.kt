@@ -136,7 +136,7 @@ open class VideoServiceLocal(
 
                     // Extract localization (language)
                     val lang = f.optString("language", "").replace("null", "")
-                    val formatNote = f.optString("format_note", "")
+                    val formatNote = f.optString("format_note", "").takeUnless { it == "null" }.orEmpty()
 
                     // Create localization label: "original [en]" or just "[en]"
                     val localizedNote = when {
@@ -145,8 +145,9 @@ open class VideoServiceLocal(
                         else -> formatNote
                     }
 
-                    val vcodec = f.optString("vcodec", "unknown")
-                    val acodec = f.optString("acodec", "unknown")
+                    val vcodec = f.optString("vcodec").takeUnless { it.isBlank() || it == "null" }
+                    val acodec = f.optString("acodec").takeUnless { it.isBlank() || it == "null" }
+                    val size = f.optString("resolution").lowercase().split('x')
                     if (vcodec == "none" && acodec == "none") continue
 
                     val entity = VideoFormatEntity(
@@ -157,13 +158,17 @@ open class VideoServiceLocal(
                         ext = f.optString("ext"),
                         vcodec = vcodec,
                         acodec = acodec,
-                        width = f.optInt("width", 0),
-                        height = f.optInt("height", 0),
+                        width = f.optInt("width").takeIf { it > 0 }
+                            ?: size.takeIf { it.size == 2 }?.first()?.toIntOrNull() ?: 0,
+                        height = f.optInt("height").takeIf { it > 0 }
+                            ?: size.last().removeSuffix("p").toIntOrNull() ?: 0,
                         fps = f.optInt("fps", 0),
                         asr = f.optDouble("asr", 0.0).toInt(),
                         tbr = f.optDouble("tbr", 0.0).toInt(),
                         abr = f.optDouble("abr", 0.0).toInt(),
                         fileSize = f.optLong("filesize", 0L),
+                        fileSizeApproximate = f.optLong("filesize_approx", 0L),
+                        bitrate = f.optDouble("vbr", 0.0).takeIf { it > 0 }?.let { (it * 1000).toLong() },
                         duration = videoDuration * 1000,
                         manifestUrl = f.optString("manifest_url"),
                         httpHeaders = url.headers.toMap()

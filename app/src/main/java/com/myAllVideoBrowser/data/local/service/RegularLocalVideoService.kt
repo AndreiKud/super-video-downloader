@@ -85,6 +85,7 @@ class RegularLocalVideoService @Inject constructor() {
                     mutableListOf(
                         VideoFormatEntity(
                             formatId = "0",
+                            vcodec = if (isAudio) "none" else null,
                             format = formatName,
                             ext = ext,
                             url = url,
