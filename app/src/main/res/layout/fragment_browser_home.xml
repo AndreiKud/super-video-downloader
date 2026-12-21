@@ -77,7 +77,6 @@
             android:text="@{viewModel.searchTextInput}"
             app:items="@{viewModel.listSuggestions}"
             app:layout_constraintBottom_toTopOf="@+id/home_actions"
-            app:layout_constraintVertical_bias="0.32"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@+id/appBarLayout"
