@@ -337,10 +337,11 @@ class WebTabFragment : BaseWebTabFragment() {
             putExtra(VideoPlayerFragment.VIDEO_NAME, videoInfo.title)
             putExtra(VideoPlayerFragment.VIDEO_URL, source)
             // Signed CDN URLs often have no extension from which Media3 could infer the protocol.
-            if (selected.isMpd && (selected.manifestUrl != null || videoInfo.isDetectedBySuperX)) {
+            if (selected.useDashManifest) {
                 putExtra(VideoPlayerFragment.VIDEO_MIME, "application/dash+xml")
             } else if (selected.isM3u8) {
                 putExtra(VideoPlayerFragment.VIDEO_MIME, "application/x-mpegURL")
+                putExtra(VideoPlayerFragment.VIDEO_VARIANT, selected.videoOnlyUrl ?: selected.url)
             }
             putExtra(VideoPlayerFragment.VIDEO_HEIGHT, selected.reportedHeight() ?: 0)
             putExtra(VideoPlayerFragment.VIDEO_FORMAT_ID, selected.formatId)

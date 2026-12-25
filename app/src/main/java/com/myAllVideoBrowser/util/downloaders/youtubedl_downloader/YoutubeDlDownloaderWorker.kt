@@ -197,21 +197,28 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
         if (getDone() || isStopped) return
         if (fileUtil.isFreeSpaceAvailable()) {
             try {
-                startDownloadProcess(request, task, audioOnly, tmpFile, vFormat.duration.takeIf { vFormat.isMpd })
+                startDownloadProcess(request, task, audioOnly, tmpFile, vFormat.duration)
             } catch (failure: YoutubeDLException) {
                 if (getDone() || isStopped) return
-                if (audioOnly || !vFormat.isMpd || vFormat.height <= 0 ||
+                if (audioOnly || vFormat.height <= 0 ||
                     inputData.getBoolean(GenericDownloader.Constants.IS_LIVE, false) ||
                     !fileUtil.isFreeSpaceAvailable()) throw failure
 
-                // Never append a different stream to a partial DASH download.
+                // Never append an alternate rendition to a partial download.
                 val folder = File(tmpFile, "alternative")
                 if (!folder.isDirectory && !folder.mkdirs()) throw failure
                 val alternative = YoutubeDLRequest(url)
                 cookieFile?.delete()
                 cookieFile = CookieUtils.addCookiesToRequest(url, alternative)
                 val height = "[height=${vFormat.height}]"
-                val selector = "b$height[protocol=https]/b$height[protocol=http]/b$height[protocol^=m3u8]"
+                val progressive = "b$height[protocol=https]/b$height[protocol=http]"
+                val hls = "b$height[protocol^=m3u8]"
+                val dash = "bv$height[protocol^=http_dash_segments]+ba"
+                val selector = when {
+                    vFormat.isMpd -> "$progressive/$hls"
+                    vFormat.isM3u8 -> "$progressive/$dash"
+                    else -> "$hls/$dash"
+                }
                 configureYoutubedlRequest(alternative, vFormat, taskTitle, false, folder, selector)
                 alternative.addOption("--force-overwrites")
                 if (!isStopped && !getDone()) {
@@ -382,7 +389,7 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
 
         request.addOption("--no-warnings")
         request.addOption("--no-playlist")
-        if (vFormat.isMpd && !isLive) request.addOption("--abort-on-unavailable-fragments")
+        if (!isLive) request.addOption("--abort-on-unavailable-fragments")
         request.addOption("--newline")
         request.addOption("--progress-delta", "2")
 

@@ -184,6 +184,7 @@ open class VideoServiceLocal(
                         fileSizeApproximate = f.optLong("filesize_approx", 0L),
                         bitrate = f.optDouble("vbr", 0.0).takeIf { it > 0 }?.let { (it * 1000).toLong() },
                         duration = videoDuration * 1000,
+                        protocol = protocol,
                         manifestUrl = f.optString("manifest_url").takeIf { it.startsWith("http") },
                         httpHeaders = mediaHeaders.build().toMap()
                     )

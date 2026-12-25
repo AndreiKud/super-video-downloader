@@ -93,6 +93,10 @@ data class VideoFormatEntity(
     @Expose
     val url: String? = null,
 
+    @SerializedName("protocol")
+    @Expose
+    val protocol: String? = null,
+
     @ColumnInfo(name = "manifestUrl")
     @SerializedName("manifestUrl")
     @Expose
@@ -123,22 +127,30 @@ data class VideoFormatEntity(
     @Expose
     val audioOnlyUrl: String? = null
 ) {
-    val playbackUrl: String?
-        get() = if (isMpd) manifestUrl?.takeIf {
+    private val manifest: String?
+        get() = manifestUrl?.takeIf {
             it.startsWith("https://", true) || it.startsWith("http://", true)
-        } ?: url else url
+        }
+
+    private fun hasExtension(extension: String) = listOfNotNull(manifest, url).any {
+        it.substringBefore('?').substringBefore('#').endsWith(extension, true)
+    }
+
+    val playbackUrl: String?
+        get() = if (isMpd || (isM3u8 && vcodec != "none")) manifest ?: url else url
 
     val isM3u8: Boolean
-        get() {
-            return formatId?.startsWith("hls") == true
-        }
+        get() = protocol?.startsWith("m3u8", true) == true || hasExtension(".m3u8") ||
+            (protocol.isNullOrBlank() && formatId?.startsWith("hls", true) == true)
 
     val isMpd: Boolean
-        get() {
-            return formatId?.startsWith("mpd") == true ||
-                formatNote?.startsWith("DASH ", ignoreCase = true) == true ||
-                formatId?.startsWith("dash-", ignoreCase = true) == true
-        }
+        get() = protocol?.startsWith("http_dash_segments", true) == true || hasExtension(".mpd") ||
+            formatId?.startsWith("mpd", true) == true ||
+            formatNote?.startsWith("DASH ", ignoreCase = true) == true ||
+            formatId?.startsWith("dash-", ignoreCase = true) == true
+
+    val useDashManifest: Boolean
+        get() = isMpd && (manifest != null || hasExtension(".mpd"))
 }
 
 data class VideFormatEntityList(

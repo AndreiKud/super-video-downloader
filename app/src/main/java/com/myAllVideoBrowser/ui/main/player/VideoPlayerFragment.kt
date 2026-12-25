@@ -33,6 +33,7 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.hls.HlsManifest
 import androidx.media3.exoplayer.RenderersFactory
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -61,6 +62,7 @@ class VideoPlayerFragment : BaseFragment() {
         const val VIDEO_HEADERS = "video_headers"
         const val VIDEO_NAME = "video_name"
         const val VIDEO_MIME = "video_mime"
+        const val VIDEO_VARIANT = "video_variant"
         const val VIDEO_HEIGHT = "video_height"
         const val VIDEO_FORMAT_ID = "video_format_id"
         private const val SEEK_INCREMENT_MS = 5_000L
@@ -145,6 +147,7 @@ class VideoPlayerFragment : BaseFragment() {
         val mime = arguments?.getString(VIDEO_MIME)
         val height = arguments?.getInt(VIDEO_HEIGHT) ?: 0
         val formatId = arguments?.getString(VIDEO_FORMAT_ID)
+        val variant = arguments?.getString(VIDEO_VARIANT)?.toUri()
 
         player = ExoPlayer.Builder(requireContext())
             .setRenderersFactory(createRenderFactory())
@@ -170,8 +173,11 @@ class VideoPlayerFragment : BaseFragment() {
 
             player?.addListener(object : Player.Listener {
                 override fun onTracksChanged(tracks: Tracks) {
-                    if (mime == null || (height <= 0 && formatId == null)) return
+                    if (mime == null || (height <= 0 && formatId == null && variant == null)) return
                     val current = player ?: return
+                    // The master playlist keeps separate audio available even for video-only variants.
+                    val hlsId = (current.currentManifest as? HlsManifest)?.multivariantPlaylist
+                        ?.variants?.firstOrNull { it.url == variant }?.format?.id
                     val videos = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
                         .flatMap { group ->
                             (0 until group.length).filter { group.isTrackSupported(it) }
@@ -181,9 +187,12 @@ class VideoPlayerFragment : BaseFragment() {
                     val (group, index) = videos.firstOrNull { (group, index) ->
                         val track = group.getTrackFormat(index)
                         val id = track.id
-                        mime == MimeTypes.APPLICATION_MPD && !id.isNullOrBlank() &&
-                            (height <= 0 || track.height == height) &&
-                            (formatId == id || formatId?.endsWith("-$id") == true)
+                        if (mime == MimeTypes.APPLICATION_M3U8) {
+                            hlsId != null && id == hlsId
+                        } else {
+                            !id.isNullOrBlank() && (height <= 0 || track.height == height) &&
+                                (formatId == id || formatId?.endsWith("-$id") == true)
+                        }
                     } ?: videos.firstOrNull { (group, index) ->
                         height > 0 && group.getTrackFormat(index).height == height
                     } ?: return
