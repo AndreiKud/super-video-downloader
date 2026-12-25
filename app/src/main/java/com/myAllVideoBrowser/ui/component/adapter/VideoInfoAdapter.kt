@@ -101,38 +101,7 @@ class VideoInfoAdapter(
                     info.isAudioOnlyExtract = isChecked
                 }
 
-                dialogListener = object : DownloadTabListener {
-                    override fun onCancel() {
-                        candidateFormatListener.onCancel()
-                    }
-
-                    override fun onPreviewVideo(
-                        videoInfo: VideoInfo,
-                        format: String,
-                        isForce: Boolean
-                    ) {
-                        candidateFormatListener.onPreviewVideo(videoInfo, format, isForce)
-                    }
-
-                    override fun onFormatUrlShare(videoInfo: VideoInfo, format: String): Boolean {
-                        return candidateFormatListener.onFormatUrlShare(videoInfo, format)
-                    }
-
-                    override fun onDownloadVideo(
-                        videoInfo: VideoInfo,
-                        format: String,
-                        videoTitle: String
-                    ) {
-                        val text = model.formatsTitles.get()?.get(videoInfo.id)
-                        if (text != null) {
-                            candidateFormatListener.onDownloadVideo(videoInfo, format, text)
-                        }
-                    }
-
-                    override fun onSelectFormat(videoInfo: VideoInfo, format: String) {
-                        candidateFormatListener.onSelectFormat(videoInfo, format)
-                    }
-                }
+                dialogListener = candidateFormatListener
 
                 videoTitleEdit.addTextChangedListener(textWatcher)
 

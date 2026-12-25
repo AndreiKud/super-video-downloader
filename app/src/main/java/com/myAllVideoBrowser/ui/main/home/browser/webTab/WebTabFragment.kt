@@ -18,7 +18,6 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
-import androidx.core.app.ShareCompat
 import androidx.fragment.app.FragmentTransaction
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
@@ -707,10 +706,6 @@ class WebTabFragment : BaseWebTabFragment() {
     }
 
     private val downloadListener = object : DownloadTabListener {
-        override fun onCancel() {
-            mainActivity.supportFragmentManager.popBackStack()
-        }
-
         override fun onPreviewVideo(
             videoInfo: VideoInfo, format: String, isForce: Boolean
         ) {
@@ -725,20 +720,6 @@ class WebTabFragment : BaseWebTabFragment() {
 
         override fun onSelectFormat(videoInfo: VideoInfo, format: String) {
             videoDetectionTabViewModel.selectFormat(videoInfo.id, format, manual = true)
-        }
-
-        override fun onFormatUrlShare(videoInfo: VideoInfo, format: String): Boolean {
-            val foundFormat = videoInfo.formats.allFormats().find { thisFormat ->
-                thisFormat.id == format
-            }
-            if (foundFormat == null) {
-                return false
-            }
-
-            ShareCompat.IntentBuilder(mainActivity).setType("text/plain")
-                .setChooserTitle("Share Link")
-                .setText(foundFormat.playbackUrl).startChooser()
-            return true
         }
     }
 

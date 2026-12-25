@@ -117,42 +117,43 @@
                     tools:text="1080p · VP9" />
             </com.google.android.material.textfield.TextInputLayout>
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/tv_preview"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:onClick="@{() -> dialogListener.onPreviewVideo(videoInfo, viewModel.selectedFormats.get(videoInfo.id), false)}"
-                android:text="@string/dialog_preview_video"
-                app:icon="@drawable/ic_video_24dp"
-                app:layout_constraintEnd_toStartOf="@+id/tv_share"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@id/format_menu" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/tv_share"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:onClick="@{() -> dialogListener.onFormatUrlShare(videoInfo, viewModel.selectedFormats.get(videoInfo.id))}"
-                android:text="@string/share_link"
-                app:icon="@drawable/share_24px"
-                app:layout_constraintBottom_toBottomOf="@id/tv_preview"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toEndOf="@id/tv_preview"
-                app:layout_constraintTop_toTopOf="@id/tv_preview" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_download"
-                style="@style/Widget.Material3.Button"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:onClick="@{() -> dialogListener.onDownloadVideo(videoInfo, viewModel.selectedFormats.get(videoInfo.id), viewModel.formatsTitles.get(videoInfo.id))}"
-                android:text="@string/dialog_download_video"
-                app:icon="@drawable/ic_download_24dp"
-                app:layout_constraintTop_toBottomOf="@id/tv_preview" />
+                android:layout_marginTop="12dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal"
+                app:layout_constraintTop_toBottomOf="@id/format_menu">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/tv_preview"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1.1"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:onClick="@{() -> dialogListener.onPreviewVideo(videoInfo, viewModel.selectedFormats.get(videoInfo.id), false)}"
+                    android:text="@string/dialog_preview_video"
+                    app:icon="@drawable/ic_video_24dp"
+                    app:iconGravity="textStart"
+                    app:iconPadding="4dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_download"
+                    style="@style/Widget.Material3.Button"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:onClick="@{() -> dialogListener.onDownloadVideo(videoInfo, viewModel.selectedFormats.get(videoInfo.id), viewModel.formatsTitles.get(videoInfo.id))}"
+                    android:text="@string/dialog_download_video"
+                    app:icon="@drawable/ic_download_24dp"
+                    app:iconGravity="textStart"
+                    app:iconPadding="4dp" />
+            </LinearLayout>
 
         </androidx.constraintlayout.widget.ConstraintLayout>
     </com.google.android.material.card.MaterialCardView>

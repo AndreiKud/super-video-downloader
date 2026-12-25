@@ -46,14 +46,10 @@ interface DownloadDialogListener : DownloadVideoListener, CandidateFormatListene
     fun onCancel(dialog: BottomSheetDialog?)
 }
 
-interface DownloadTabListener : DownloadTabVideoListener, CandidateFormatListener {
-    fun onCancel()
-}
+interface DownloadTabListener : DownloadTabVideoListener, CandidateFormatListener
 
 interface CandidateFormatListener {
     fun onSelectFormat(videoInfo: VideoInfo, format: String)
-
-    fun onFormatUrlShare(videoInfo: VideoInfo, format: String): Boolean
 }
 
 internal class VideoFormatPicker(
