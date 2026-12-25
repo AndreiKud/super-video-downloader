@@ -20,7 +20,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.VisibleForTesting
 import androidx.core.content.ContextCompat
 import androidx.core.content.ContextCompat.getSystemService
-import androidx.core.view.GravityCompat
 import androidx.databinding.Observable
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.LiveData
@@ -245,7 +244,8 @@ class BrowserFragment : BaseFragment(), BrowserServicesProvider {
             WrapContentLinearLayoutManager(context, LinearLayoutManager.VERTICAL, false)
         webTabsManagerLayout.reverseLayout = true
 
-        val color = getThemeBackgroundColor()
+        mainActivity.tabsList.layoutManager = webTabsManagerLayout
+        mainActivity.tabsList.adapter = drawerAdapter
 
         dataBinding = FragmentBrowserBinding.inflate(inflater, container, false).apply {
             this.lifecycleOwner = viewLifecycleOwner
@@ -253,10 +253,6 @@ class BrowserFragment : BaseFragment(), BrowserServicesProvider {
             this.viewPager.setSwipeThreshold(500)
             this.viewPager.setOnGoThroughListener(onGoThroughListener)
             this.viewPager.isUserInputEnabled = false
-            this.tabsList.layoutManager = webTabsManagerLayout
-            this.tabsList.adapter = drawerAdapter
-            this.drawerLayoutContent.setBackgroundColor(color)
-
             this.viewModel = browserViewModel
         }
 
@@ -287,12 +283,13 @@ class BrowserFragment : BaseFragment(), BrowserServicesProvider {
         handlePressWebTabEvent()
         handleOpenTabEvent()
         handleCloseWebTabEventEvent()
-        handleOpenNavDrawerEvent()
+        browserViewModel.currentTab.observe(viewLifecycleOwner) { drawerAdapter.setSelectedTab(it) }
         handleUpdateWebTabEventEvent()
         checkIsPowerSaveMode()
     }
 
     override fun onDestroyView() {
+        mainActivity.tabsList.adapter = null
         super.onDestroyView()
         browserViewModel.stop()
         workerDetector = null
@@ -314,6 +311,10 @@ class BrowserFragment : BaseFragment(), BrowserServicesProvider {
         }
 
         override fun onSelectTabClicked(webTab: WebTab) {
+            mainActivity.closeMenu()
+            if (mainActivity.supportFragmentManager.backStackEntryCount > 0) {
+                mainActivity.supportFragmentManager.popBackStack()
+            }
             browserViewModel.selectWebTabEvent.value = webTab
         }
     }
@@ -365,17 +366,6 @@ class BrowserFragment : BaseFragment(), BrowserServicesProvider {
             }
 
             browserViewModel.setTabs(tabs ?: emptyList())
-        }
-    }
-
-    private fun handleOpenNavDrawerEvent() {
-        mainViewModel.openNavDrawerEvent.observe(viewLifecycleOwner) {
-            val isOpened = dataBinding.drawerLayout.isDrawerOpen(GravityCompat.START)
-            if (isOpened) {
-                dataBinding.drawerLayout.close()
-            } else {
-                dataBinding.drawerLayout.open()
-            }
         }
     }
 

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <group android:checkableBehavior="single">
+        <item
+            android:id="@+id/tab_browser"
+            android:checkable="true"
+            android:icon="@drawable/tab_group_24px"
+            android:title="@string/browser_tab" />
+        <item
+            android:id="@+id/tab_progress"
+            android:checkable="true"
+            android:icon="@drawable/downloading_24px"
+            android:title="@string/progress_tab" />
+        <item
+            android:id="@+id/tab_video"
+            android:checkable="true"
+            android:icon="@drawable/video_library_24px"
+            android:title="@string/video_tab" />
+    </group>
+</menu>

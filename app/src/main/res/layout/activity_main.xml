@@ -15,35 +15,68 @@
         android:layout_height="match_parent"
         android:clipChildren="false">
 
-        <com.myAllVideoBrowser.ui.main.home.browser.CustomViewPager2
-            android:id="@+id/view_pager"
-            android:layout_width="match_parent"
+        <com.myAllVideoBrowser.ui.component.widget.SafeDrawerLayout
+            android:id="@+id/main_drawer"
+            android:layout_width="0dp"
             android:layout_height="0dp"
-            android:importantForAccessibility="no"
-            app:currentItem="@{viewModel.currentItem}"
-            app:layout_constraintBottom_toTopOf="@id/bottom_bar"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            app:offScreenPageLimit="@{viewModel.offScreenPageLimit}" />
-
-        <com.google.android.material.bottomnavigation.BottomNavigationView
-            android:id="@+id/bottom_bar"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:menu="@menu/menu_bottom_bar" />
+            app:layout_constraintTop_toTopOf="parent">
 
-        <androidx.fragment.app.FragmentContainerView
-            android:id="@+id/fragment_container_view"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:importantForAccessibility="no"
-            app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintBottom_toTopOf="@id/bottom_bar" />
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent">
 
+                <com.myAllVideoBrowser.ui.main.home.browser.CustomViewPager2
+                    android:id="@+id/view_pager"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:importantForAccessibility="no"
+                    app:currentItem="@{viewModel.currentItem}"
+                    app:offScreenPageLimit="@{viewModel.offScreenPageLimit}" />
+
+                <androidx.fragment.app.FragmentContainerView
+                    android:id="@+id/fragment_container_view"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="320dp"
+                android:layout_height="match_parent"
+                android:layout_gravity="start"
+                android:background="?attr/colorSurfaceContainer"
+                android:orientation="vertical">
+
+                <com.google.android.material.navigation.NavigationView
+                    android:id="@+id/section_menu"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@android:color/transparent"
+                    app:elevation="0dp"
+                    app:menu="@menu/menu_sections" />
+
+                <com.google.android.material.textview.MaterialTextView
+                    style="@style/TextAppearance.Material3.TitleMedium"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingHorizontal="24dp"
+                    android:paddingVertical="12dp"
+                    android:text="@string/tabs"
+                    android:visibility="@{viewModel.currentItem == 0 ? View.VISIBLE : View.GONE}" />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/tabs_list"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:clipToPadding="false"
+                    android:paddingBottom="16dp"
+                    android:contentDescription="@string/tabs"
+                    android:visibility="@{viewModel.currentItem == 0 ? View.VISIBLE : View.GONE}" />
+            </LinearLayout>
+        </com.myAllVideoBrowser.ui.component.widget.SafeDrawerLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
 
 </layout>

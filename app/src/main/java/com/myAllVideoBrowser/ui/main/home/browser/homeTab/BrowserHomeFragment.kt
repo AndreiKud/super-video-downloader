@@ -77,6 +77,7 @@ class BrowserHomeFragment : BaseWebTabFragment() {
 
         binding = FragmentBrowserHomeBinding.inflate(inflater, container, false).apply {
             this.lifecycleOwner = viewLifecycleOwner
+            mainActivity.bindMenu(materialToolbar)
             buildWebTabMenu(this.browserHomeMenuButton, true)
 
             this.viewModel = homeViewModel
@@ -183,10 +184,6 @@ class BrowserHomeFragment : BaseWebTabFragment() {
     private val menuListener = object : BrowserHomeListener {
         override fun onBrowserMenuClicked() {
             showPopupMenu()
-        }
-
-        override fun onShowLogsClicked() {
-
         }
     }
 

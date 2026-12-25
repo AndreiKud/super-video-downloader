@@ -8,7 +8,12 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.View
 import android.view.Window
+import androidx.activity.OnBackPressedCallback
+import androidx.core.view.GravityCompat
+import androidx.drawerlayout.widget.DrawerLayout
+import com.google.android.material.appbar.MaterialToolbar
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -60,6 +65,19 @@ class MainActivity : BaseActivity() {
     lateinit var historyViewModel: HistoryViewModel
 
     private lateinit var dataBinding: ActivityMainBinding
+
+    val tabsList get() = dataBinding.tabsList
+    val isMenuVisible get() = dataBinding.mainDrawer.isDrawerVisible(GravityCompat.START)
+
+    fun bindMenu(toolbar: MaterialToolbar) {
+        toolbar.setNavigationIcon(R.drawable.ic_sections)
+        toolbar.setNavigationContentDescription(R.string.menu)
+        toolbar.setNavigationOnClickListener { openMenu() }
+    }
+
+    fun openMenu() = dataBinding.mainDrawer.openDrawer(GravityCompat.START)
+
+    fun closeMenu() = dataBinding.mainDrawer.closeDrawers()
 
     private lateinit var mainAdapter: MainAdapter
 
@@ -113,37 +131,37 @@ class MainActivity : BaseActivity() {
         dataBinding.viewPager.isUserInputEnabled = false
         dataBinding.viewPager.adapter = mainAdapter
         dataBinding.viewPager.registerOnPageChangeCallback(onPageChangeListener)
-        dataBinding.bottomBar.setOnItemSelectedListener { menuItem ->
-            val isBrowser = mainViewModel.currentItem.get() == 0
-            var goingToBrowser = false
-            val targetPosition = when (menuItem.itemId) {
-                R.id.tab_browser -> {
-                    if (!mainViewModel.isWebViewAvailable.get()) {
-                        Toast.makeText(
-                            this,
-                            "Browser is not available on this device",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        return@setOnItemSelectedListener false
-                    }
-                    goingToBrowser = true
-                    0
-                }
-
-                R.id.tab_progress -> 1
-                R.id.tab_video -> 2
-                else -> 3
-            }
-
-            if (dataBinding.viewPager.currentItem != targetPosition) {
-                dataBinding.viewPager.currentItem = targetPosition
-            }
-
-            if (isBrowser && goingToBrowser && mainViewModel.isBrowserCurrent.get()) {
+        val closeOnBack = object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = closeMenu()
+        }
+        dataBinding.mainDrawer.addDrawerListener(object : DrawerLayout.SimpleDrawerListener() {
+            override fun onDrawerOpened(drawerView: View) {
+                closeOnBack.remove()
+                onBackPressedDispatcher.addCallback(this@MainActivity, closeOnBack)
                 mainViewModel.openNavDrawerEvent.call()
             }
-            return@setOnItemSelectedListener true
+
+            override fun onDrawerClosed(drawerView: View) {
+                closeOnBack.remove()
+            }
+        })
+        dataBinding.sectionMenu.setNavigationItemSelectedListener { item ->
+            val target = when (item.itemId) {
+                R.id.tab_browser -> 0
+                R.id.tab_progress -> 1
+                R.id.tab_video -> 2
+                else -> return@setNavigationItemSelectedListener false
+            }
+            closeMenu()
+            if (dataBinding.viewPager.currentItem != target) {
+                dataBinding.viewPager.currentItem = target
+            } else if (supportFragmentManager.backStackEntryCount > 0) {
+                supportFragmentManager.popBackStack()
+            }
+            true
         }
+        dataBinding.sectionMenu.menu.findItem(R.id.tab_browser).isEnabled = isWebViewAvailable
+        dataBinding.sectionMenu.setCheckedItem(R.id.tab_browser)
         dataBinding.viewModel = mainViewModel
 
         grantPermissions()
@@ -256,9 +274,7 @@ class MainActivity : BaseActivity() {
                 2 -> R.id.tab_video
                 else -> R.id.tab_browser
             }
-            if (dataBinding.bottomBar.selectedItemId != targetItemId) {
-                dataBinding.bottomBar.selectedItemId = targetItemId
-            }
+            dataBinding.sectionMenu.setCheckedItem(targetItemId)
 
             val childrenCount = dataBinding.fragmentContainerView.childCount
             if (childrenCount > 0 && !supportFragmentManager.isStateSaved) {

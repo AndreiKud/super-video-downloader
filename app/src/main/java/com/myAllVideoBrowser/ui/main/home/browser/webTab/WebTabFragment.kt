@@ -156,6 +156,7 @@ class WebTabFragment : BaseWebTabFragment() {
 
         dataBinding = FragmentWebTabBinding.inflate(inflater, container, false).apply {
             this.lifecycleOwner = viewLifecycleOwner
+            mainActivity.bindMenu(toolbar)
             buildWebTabMenu(this.browserMenuButton, false)
 
             viewModel = tabViewModel
@@ -632,7 +633,7 @@ class WebTabFragment : BaseWebTabFragment() {
             if (canGoBack == false) {
                 if (canGoCounter >= 1) {
                     canGoCounter = 0
-                    mainActivity.mainViewModel.openNavDrawerEvent.call()
+                    mainActivity.openMenu()
                 } else {
                     canGoCounter++
                 }
@@ -647,10 +648,6 @@ class WebTabFragment : BaseWebTabFragment() {
                 tabViewModel.onGoForward(webView)
                 videoDetectionTabViewModel.cancelAllCheckJobs()
             }
-        }
-
-        override fun onShowLogsClicked() {
-            navigateToDetectionLogs()
         }
     }
 

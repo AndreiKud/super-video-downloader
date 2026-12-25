@@ -12,6 +12,4 @@ interface BrowserListener {
     fun onBrowserBackClicked()
 
     fun onBrowserForwardClicked()
-    
-    fun onShowLogsClicked()
 }

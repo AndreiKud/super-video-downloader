@@ -118,8 +118,6 @@ class CustomWebChromeClient(
         (mainActivity).requestedOrientation =
             ActivityInfo.SCREEN_ORIENTATION_FULL_USER
         dataBinding.webviewContainer.visibility = View.GONE
-        dataBinding.customView.rootView.findViewById<View>(R.id.bottom_bar).visibility =
-            View.GONE
         (mainActivity).window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         dataBinding.customView.addView(view)
         appUtil.hideSystemUI(mainActivity.window, dataBinding.customView)
@@ -134,8 +132,6 @@ class CustomWebChromeClient(
         dataBinding.webviewContainer.visibility = View.VISIBLE
         dataBinding.customView.visibility = View.GONE
         (mainActivity).window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        dataBinding.customView.rootView.findViewById<View>(R.id.bottom_bar).visibility =
-            View.VISIBLE
         dataBinding.containerBrowser.visibility =
             View.VISIBLE
         mainActivity.requestedOrientation = if (settingsViewModel.isLockPortrait.get()) {

@@ -102,6 +102,7 @@ class VideoFragment : BaseFragment() {
         setupSelectionControls()
         setupNavigationObservers()
 
+        mainActivity.bindMenu(dataBinding.toolbar)
         return dataBinding.root
     }
 

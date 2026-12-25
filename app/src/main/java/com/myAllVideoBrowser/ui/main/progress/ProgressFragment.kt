@@ -78,6 +78,7 @@ class ProgressFragment : BaseFragment() {
             this.simDownloadsCount.text = simsText
         }
 
+        mainActivity.bindMenu(dataBinding.toolbar)
         return dataBinding.root
     }
 
