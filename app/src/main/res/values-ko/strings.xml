@@ -7,8 +7,8 @@
     <string name="title_progress">진행 중</string>
     <string name="title_settings">설정</string>
     <string name="dialog_video_title">비디오 감지됨:</string>
-    <string name="dialog_preview_video">비디오 미리보기</string>
-    <string name="dialog_download_video">비디오 다운로드</string>
+    <string name="dialog_preview_video">미리보기</string>
+    <string name="dialog_download_video">다운로드</string>
     <string name="dialog_download_cancel">취소</string>
     <string name="video_empty_message">다운로드한 비디오가 없습니다.</string>
     <string name="video_menu_rename">이름 변경</string>

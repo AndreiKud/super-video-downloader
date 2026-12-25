@@ -8,8 +8,8 @@
     <string name="title_settings">সেটিংস</string>
 
     <string name="dialog_video_title">ভিডিও পাওয়া গেছে:</string>
-    <string name="dialog_preview_video">ভিডিও পূর্বরূপ</string>
-    <string name="dialog_download_video">ভিডিও ডাউনলোড করুন</string>
+    <string name="dialog_preview_video">পূর্বরূপ</string>
+    <string name="dialog_download_video">ডাউনলোড করুন</string>
     <string name="dialog_download_cancel">বাতিল</string>
 
     <string name="video_empty_message">আপনি এখনও কোনো ভিডিও ডাউনলোড করেননি।</string>

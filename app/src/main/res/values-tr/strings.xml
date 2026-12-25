@@ -7,8 +7,8 @@
     <string name="title_progress">İlerleme</string>
     <string name="title_settings">Ayarlar</string>
     <string name="dialog_video_title">Video bulundu:</string>
-    <string name="dialog_preview_video">Video Önizlemesi</string>
-    <string name="dialog_download_video">Video İndir</string>
+    <string name="dialog_preview_video">Önizle</string>
+    <string name="dialog_download_video">İndir</string>
     <string name="dialog_download_cancel">İptal</string>
     <string name="video_empty_message">Henüz indirilmiş video yok.</string>
     <string name="video_menu_rename">Yeniden Adlandır</string>

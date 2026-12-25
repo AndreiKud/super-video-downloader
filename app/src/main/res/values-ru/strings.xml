@@ -4,7 +4,7 @@
     <string name="title_progress">Прогресс</string>
     <string name="title_settings">Настройки</string>
     <string name="dialog_video_title">Найдено видео:</string>
-    <string name="dialog_download_video">Скачать видео</string>
+    <string name="dialog_download_video">Скачать</string>
     <string name="dialog_download_cancel">Отмена</string>
     <string name="video_empty_message">Вы ещё не загрузили ни одного видео.</string>
     <string name="video_menu_rename">Переименовать</string>
@@ -88,7 +88,7 @@
     <string name="about">О программе</string>
     <string name="ok">Ладно</string>
     <string name="browser_search_hint">Поиск или адрес сайта</string>
-    <string name="dialog_preview_video">Предпросмотр видео</string>
+    <string name="dialog_preview_video">Предпросмотр</string>
     <string name="instruction">Привет; -)\nДля обнаружения видео перейдите на видео в браузере, нажмите кнопку воспроизвести и ждать до обнаружения видео (может занять 5-50 секунд)\n1. Вы можете изменить порог обнаружения объявлений в настройках\n2. Если видео не работает для некоторых веб-сайтов в мобильном режиме, попробуйте использовать настольную версию веб-сайта, если видео не работает в мобильном режиме\nЕсли не попробовать перезагрузить видео на видео странице или попробовать перезагрузить страницу и повторить.\nЕсли не напишешь мне.\n\n\nДля загрузки видео:\n\n1. Нажмите кнопку загрузить, на появившемся экране выберите разрешение, если оно доступно\n\n2. Нажмите кнопку загрузки.\n\n\nПосле загрузки видео доступно в приложении. \n</string>
     <string name="check_if_in_list">Проверьте только URL-адреса веб-сайтов, если они находятся в поддерживаемом списке</string>
     <string name="add">Добавить</string>

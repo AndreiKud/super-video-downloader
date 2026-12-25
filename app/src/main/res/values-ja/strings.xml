@@ -8,8 +8,8 @@
     <string name="title_settings">設定</string>
 
     <string name="dialog_video_title">動画が見つかりました:</string>
-    <string name="dialog_preview_video">動画をプレビュー</string>
-    <string name="dialog_download_video">動画をダウンロード</string>
+    <string name="dialog_preview_video">プレビュー</string>
+    <string name="dialog_download_video">ダウンロード</string>
     <string name="dialog_download_cancel">キャンセル</string>
 
     <string name="video_empty_message">ダウンロードした動画はまだありません。</string>

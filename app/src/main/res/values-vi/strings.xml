@@ -6,8 +6,8 @@
     <string name="title_progress">Tiến trình</string>
     <string name="title_settings">Cài đặt</string>
     <string name="dialog_video_title">Video đã được tìm thấy:</string>
-    <string name="dialog_preview_video">Xem trước Video</string>
-    <string name="dialog_download_video">Tải về Video</string>
+    <string name="dialog_preview_video">Xem trước</string>
+    <string name="dialog_download_video">Tải về</string>
     <string name="dialog_download_cancel">Hủy</string>
     <string name="video_empty_message">Bạn chưa tải về video nào.</string>
     <string name="video_menu_rename">Đổi tên</string>

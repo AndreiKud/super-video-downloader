@@ -6,7 +6,7 @@
     <string name="title_progress">Postęp</string>
     <string name="title_settings">Ustawienia</string>
     <string name="dialog_video_title">Znaleziono wideo:</string>
-    <string name="dialog_preview_video">Podgląd wideo</string>
+    <string name="dialog_preview_video">Podgląd</string>
     <string name="dialog_download_cancel">Anuluj</string>
     <string name="video_menu_delete">Usuń</string>
     <string name="video_menu_share">Udostępnij</string>
@@ -28,7 +28,7 @@
     <string name="about_an_hour_ago">Około godzinę temu</string>
     <string name="view">Wyświetl</string>
     <string name="remove">Usuń</string>
-    <string name="dialog_download_video">Pobierz wideo</string>
+    <string name="dialog_download_video">Pobierz</string>
     <string name="bookmark">Zakładka</string>
     <string name="bookmarks_list">Zakładki</string>
     <string name="video_rename_invalid">Nieprawidłowa nazwa. Spróbuj ponownie!</string>

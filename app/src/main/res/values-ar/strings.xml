@@ -6,8 +6,8 @@
     <string name="title_progress">جار</string>
     <string name="title_settings">إعدادات</string>
     <string name="dialog_video_title">تم العثور على فيديو:</string>
-    <string name="dialog_preview_video">معاينة الفيديو</string>
-    <string name="dialog_download_video">تحميل الفيديو</string>
+    <string name="dialog_preview_video">معاينة</string>
+    <string name="dialog_download_video">تحميل</string>
     <string name="dialog_download_cancel">إلغاء</string>
     <string name="video_empty_message">لم تقم بتنزيل أي فيديو حتى الآن.</string>
     <string name="video_menu_rename">إعادة تسمية</string>

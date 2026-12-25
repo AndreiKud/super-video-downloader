@@ -2,7 +2,7 @@
 <resources>
     <string name="title_progress">Kemajuan</string>
     <string name="dialog_video_title">Video ditemukan:</string>
-    <string name="dialog_preview_video">Pratinjau Video</string>
+    <string name="dialog_preview_video">Pratinjau</string>
     <string name="dialog_download_cancel">Batalkan</string>
     <string name="browser_search_hint">Telusuri di DuckDuckGo atau masukkan url</string>
     <string name="lock_screen_orientation_portrait">Kunci orientasi layar potret</string>
@@ -16,7 +16,7 @@
     <string name="get_started_guide">Hai; -) Untuk mendeteksi video, buka video di peramban, klik putar dan tunggu hingga terdeteksi (dapat membutuhkan waktu 5-50 detik) \n 1. Anda dapat mengubah ambang batas pendeteksian iklan di pengaturan \n 2. Beberapa video yang diunduh rusak dalam mode multi thread, gunakan Satu thread untuk mengunduh dalam situasi seperti itu \n\n Untuk Mengunduh Video: \n \n 1. Tekan tombol, pada dialog pilihan resolusi, jika tersedia, dan tekan tombol berwarna \n \n 2, 3. Tekan Putar pada pemutar video di halaman dengan video, setelah itu video seharusnya terdeteksi. \n \n Jika tidak, coba tekan muat ulang video di halaman video atau coba muat ulang halaman dan ulangi. \n Jika tidak, kirim email ke saya.\n \n \n Setelah mengunduh video yang tersedia di aplikasi. \n</string>
     <string name="check_every_request_on_video_m3u8">Periksa setiap permintaan pada video M3U8 atau MPD</string>
     <string name="app_icon">Ikon aplikasi</string>
-    <string name="dialog_download_video">Unduh Video</string>
+    <string name="dialog_download_video">Unduh</string>
     <string name="app_name">SuperX</string>
     <string name="desktop_mode_on">Mode Desktop Aktif</string>
     <string name="video_menu_rename">Ganti nama</string>

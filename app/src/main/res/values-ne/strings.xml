@@ -8,8 +8,8 @@
     <string name="title_settings">सेटिङ</string>
 
     <string name="dialog_video_title">भिडियो फेला पर्यो:</string>
-    <string name="dialog_preview_video">भिडियो पूर्वावलोकन गर्नुहोस्</string>
-    <string name="dialog_download_video">भिडियो डाउनलोड गर्नुहोस्</string>
+    <string name="dialog_preview_video">पूर्वावलोकन</string>
+    <string name="dialog_download_video">डाउनलोड गर्नुहोस्</string>
     <string name="dialog_download_cancel">रद्द गर्नुहोस्</string>
 
     <string name="video_empty_message">तपाईंले हालसम्म कुनै भिडियो डाउनलोड गर्नुभएको छैन।</string>

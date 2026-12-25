@@ -6,8 +6,8 @@
     <string name="title_progress">Progression</string>
     <string name="title_settings">Réglages</string>
     <string name="dialog_video_title">Vidéo trouvée :</string>
-    <string name="dialog_preview_video">Aperçu de la vidéo</string>
-    <string name="dialog_download_video">Télécharger la vidéo</string>
+    <string name="dialog_preview_video">Aperçu</string>
+    <string name="dialog_download_video">Télécharger</string>
     <string name="dialog_download_cancel">Annuler</string>
     <string name="video_empty_message">Vous n\'avez encore téléchargé aucune vidéo</string>
     <string name="video_menu_rename">Renommer</string>
