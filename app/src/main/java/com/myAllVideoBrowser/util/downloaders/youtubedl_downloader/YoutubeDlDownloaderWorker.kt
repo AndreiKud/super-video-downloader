@@ -21,6 +21,7 @@ import com.myAllVideoBrowser.util.AppLogger
 import com.myAllVideoBrowser.util.FileUtil
 import com.myAllVideoBrowser.util.Memory
 import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLException
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import io.reactivex.rxjava3.core.Observable
 import io.reactivex.rxjava3.disposables.Disposable
@@ -121,6 +122,7 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
 
     private fun saveMedia(task: VideoTaskItem, source: File, name: String) {
         val destination = File(fixFileName(fileUtil.folderDir.resolve(name).absolutePath, false))
+        val size = source.length()
         val moved = try {
             fileUtil.moveMedia(applicationContext, source.toUri(), destination.toUri())
         } catch (_: Exception) {
@@ -130,6 +132,8 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
             failDownload(task, R.string.media_move_error)
             return
         }
+        task.totalSize = size
+        task.downloadSize = size
         task.fileName = destination.name
         task.percent = 100F
         task.taskState = VideoTaskState.SUCCESS
@@ -192,7 +196,28 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
 
         if (getDone() || isStopped) return
         if (fileUtil.isFreeSpaceAvailable()) {
-            startDownloadProcess(request, task, audioOnly)
+            try {
+                startDownloadProcess(request, task, audioOnly, tmpFile, vFormat.duration.takeIf { vFormat.isMpd })
+            } catch (failure: YoutubeDLException) {
+                if (getDone() || isStopped) return
+                if (audioOnly || !vFormat.isMpd || vFormat.height <= 0 ||
+                    inputData.getBoolean(GenericDownloader.Constants.IS_LIVE, false) ||
+                    !fileUtil.isFreeSpaceAvailable()) throw failure
+
+                // Never append a different stream to a partial DASH download.
+                val folder = File(tmpFile, "alternative")
+                if (!folder.isDirectory && !folder.mkdirs()) throw failure
+                val alternative = YoutubeDLRequest(url)
+                cookieFile?.delete()
+                cookieFile = CookieUtils.addCookiesToRequest(url, alternative)
+                val height = "[height=${vFormat.height}]"
+                val selector = "b$height[protocol=https]/b$height[protocol=http]/b$height[protocol^=m3u8]"
+                configureYoutubedlRequest(alternative, vFormat, taskTitle, false, folder, selector)
+                alternative.addOption("--force-overwrites")
+                if (!isStopped && !getDone()) {
+                    startDownloadProcess(alternative, task, false, folder, vFormat.duration)
+                }
+            }
         } else {
             finishWork(task.also {
                 task.mId = taskId
@@ -204,7 +229,8 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
     }
 
     private fun startDownloadProcess(
-        request: YoutubeDLRequest, task: VideoTaskItem, audioOnly: Boolean
+        request: YoutubeDLRequest, task: VideoTaskItem, audioOnly: Boolean,
+        folder: File, expectedDurationMs: Long?
     ) {
         val taskId = task.mId
         // Only after_move knows the final path after merging, recoding and subtitle processing.
@@ -277,25 +303,20 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
             monitorProcessDisposable?.dispose()
             if (getDone() || isStopped) return
             if (response.exitCode != 0) {
-                task.taskState = VideoTaskState.ERROR
-                task.errorMessage = response.err.trim().ifEmpty {
+                throw YoutubeDLException(response.err.trim().ifEmpty {
                     applicationContext.getString(R.string.download_error)
-                }
-                finishWork(task)
-                return
+                })
             }
 
             val output = report.readLines().singleOrNull()?.let { File(it).canonicalFile }
             val expected = if (audioOnly) "mp3" else "mp4"
-            if (output == null || output.parentFile != tmpFile.canonicalFile ||
+            if (output == null || output.parentFile != folder.canonicalFile ||
                 !output.isFile || output.length() == 0L || !output.extension.equals(expected, true)
             ) {
-                failDownload(task, R.string.download_output_missing)
-                return
+                throw YoutubeDLException(applicationContext.getString(R.string.download_output_missing))
             }
-            if (!audioOnly && !hasVideoAndAudio(output)) {
-                failDownload(task, R.string.download_tracks_missing)
-                return
+            if (!audioOnly && !hasVideoAndAudio(output, expectedDurationMs)) {
+                throw YoutubeDLException(applicationContext.getString(R.string.download_tracks_missing))
             }
             if (getDone() || isStopped) return
             saveMedia(task, output, output.name)
@@ -305,14 +326,31 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
         }
     }
 
-    private fun hasVideoAndAudio(file: File): Boolean {
+    private fun hasVideoAndAudio(file: File, durationMs: Long?): Boolean {
         val extractor = MediaExtractor()
         return try {
             extractor.setDataSource(file.absolutePath)
-            val types = (0 until extractor.trackCount).mapNotNull {
-                extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)
+            // An initialization segment can advertise both tracks yet contain no playable samples.
+            fun hasSamples(prefix: String): Boolean {
+                val index = (0 until extractor.trackCount).firstOrNull {
+                    extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith(prefix) == true
+                } ?: return false
+                extractor.selectTrack(index)
+                return try {
+                    extractor.seekTo(0, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+                    if (extractor.sampleTrackIndex != index) return false
+                    if (prefix == "video/" && durationMs != null && durationMs > 30_000 &&
+                        !inputData.getBoolean(GenericDownloader.Constants.IS_LIVE, false)) {
+                        val durationUs = TimeUnit.MILLISECONDS.toMicros(durationMs)
+                        extractor.seekTo(durationUs / 2, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+                        if (extractor.sampleTime < durationUs / 4) return false
+                    }
+                    extractor.sampleTrackIndex == index
+                } finally {
+                    extractor.unselectTrack(index)
+                }
             }
-            types.any { it.startsWith("video/") } && types.any { it.startsWith("audio/") }
+            hasSamples("video/") && hasSamples("audio/")
         } catch (_: Exception) {
             false
         } finally {
@@ -333,7 +371,8 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
     }
 
     private fun configureYoutubedlRequest(
-        request: YoutubeDLRequest, vFormat: VideoFormatEntity, fileName: String, isContinue: Boolean
+        request: YoutubeDLRequest, vFormat: VideoFormatEntity, fileName: String, isContinue: Boolean,
+        folder: File = tmpFile, alternativeSelector: String? = null
     ): Boolean {
         val isLive = inputData.getBoolean(GenericDownloader.Constants.IS_LIVE, false)
         // disable logs for live stream to prevent OOM error
@@ -343,6 +382,7 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
 
         request.addOption("--no-warnings")
         request.addOption("--no-playlist")
+        if (vFormat.isMpd && !isLive) request.addOption("--abort-on-unavailable-fragments")
         request.addOption("--newline")
         request.addOption("--progress-delta", "2")
 
@@ -371,7 +411,7 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
             request.addOption("--extract-audio")
             request.addOption("--audio-format", "mp3")
         } else {
-            val selector = videoSelector(vFormat.formatId)
+            val selector = alternativeSelector ?: videoSelector(vFormat.formatId)
             request.addOption("-f", selector)
             val details = listOfNotNull(
                 vFormat.ext?.takeIf { it.isNotBlank() },
@@ -379,7 +419,7 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
             ).joinToString(" ")
             requestedFormatInfo = applicationContext.getString(
                 R.string.requested_format, listOfNotNull(
-                    vFormat.formatId?.takeIf { it.isNotBlank() },
+                    vFormat.formatId?.takeIf { alternativeSelector == null && it.isNotBlank() },
                     details.takeIf { it.isNotEmpty() }?.let { "($it)" }
                 ).joinToString(" ").ifEmpty { "auto" }, selector
             )
@@ -412,11 +452,12 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
             }
         }
 
-        val outputBase = tmpFile.resolve(fileName).absolutePath.replace("%", "%%")
+        val outputBase = folder.resolve(fileName).absolutePath.replace("%", "%%")
         request.addOption("-o", "$outputBase.%(ext)s")
 
         vFormat.httpHeaders?.forEach {
-            if (!it.key.equals("Cookie", ignoreCase = true)) {
+            if (it.key.lowercase() !in setOf("cookie", "range", "if-range", "host", "content-length",
+                    "accept-encoding", "if-modified-since", "if-none-match")) {
                 request.addOption("--add-header", "${it.key}:${it.value}")
             }
         }
@@ -671,7 +712,9 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
                         dbTask?.progressDownloaded = task.downloadSize
                     }
                 } else {
-                    dbTask?.progressDownloaded = dbTask?.progressTotal ?: -1
+                    // The last progress line may describe a tiny audio fragment before the final merge.
+                    dbTask?.progressTotal = task.totalSize
+                    dbTask?.progressDownloaded = task.downloadSize
                 }
 
                 dbTask?.fragmentsTotal = line?.fragTotal ?: 1
