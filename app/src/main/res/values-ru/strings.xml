@@ -151,6 +151,7 @@
     <string name="download_tracks_missing">Не удалось подтвердить наличие видео и звука в файле.</string>
     <string name="quality_variant">Вариант %1$d</string>
     <string name="quality_audio">Аудио</string>
+    <string name="playback_failed">Не удалось воспроизвести видео</string>
     <string name="download_error">Ошибка</string>
     <string name="download_canceled">Отменено</string>
     <string name="browser_tab">Браузер</string>

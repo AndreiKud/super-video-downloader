@@ -162,6 +162,7 @@
     <string name="download_tracks_missing">Could not confirm both video and audio tracks.</string>
     <string name="quality_variant">Option %1$d</string>
     <string name="quality_audio">Audio</string>
+    <string name="playback_failed">Could not play this video</string>
     <string name="download_error">Error</string>
     <string name="download_canceled">Canceled</string>
     <string name="browser_tab">Browser</string>

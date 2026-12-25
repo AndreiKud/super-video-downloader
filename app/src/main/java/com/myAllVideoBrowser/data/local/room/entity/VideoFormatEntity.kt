@@ -123,6 +123,11 @@ data class VideoFormatEntity(
     @Expose
     val audioOnlyUrl: String? = null
 ) {
+    val playbackUrl: String?
+        get() = if (isMpd) manifestUrl?.takeIf {
+            it.startsWith("https://", true) || it.startsWith("http://", true)
+        } ?: url else url
+
     val isM3u8: Boolean
         get() {
             return formatId?.startsWith("hls") == true
@@ -130,7 +135,9 @@ data class VideoFormatEntity(
 
     val isMpd: Boolean
         get() {
-            return formatId?.startsWith("mpd") == true
+            return formatId?.startsWith("mpd") == true ||
+                formatNote?.startsWith("DASH ", ignoreCase = true) == true ||
+                formatId?.startsWith("dash-", ignoreCase = true) == true
         }
 }
 

@@ -18,11 +18,15 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.ViewModelProvider
+import androidx.media3.common.C
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -34,6 +38,7 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.databinding.ViewDataBinding
 import androidx.media3.ui.PlayerView.SHOW_BUFFERING_WHEN_PLAYING
+import com.myAllVideoBrowser.R
 import com.myAllVideoBrowser.databinding.FragmentPlayerBinding
 import com.myAllVideoBrowser.ui.main.base.BaseFragment
 import com.myAllVideoBrowser.databinding.FragmentPlayerButtonsBottomNoShadowBinding
@@ -43,6 +48,7 @@ import com.myAllVideoBrowser.util.get
 import com.myAllVideoBrowser.util.proxy_utils.OkHttpProxyClient
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import javax.inject.Inject
 import androidx.core.net.toUri
 
@@ -54,6 +60,9 @@ class VideoPlayerFragment : BaseFragment() {
         const val VIDEO_URL = "video_url"
         const val VIDEO_HEADERS = "video_headers"
         const val VIDEO_NAME = "video_name"
+        const val VIDEO_MIME = "video_mime"
+        const val VIDEO_HEIGHT = "video_height"
+        const val VIDEO_FORMAT_ID = "video_format_id"
         private const val SEEK_INCREMENT_MS = 5_000L
         private const val PREVIOUS_ORIENTATION = "previous_orientation"
     }
@@ -100,7 +109,7 @@ class VideoPlayerFragment : BaseFragment() {
             try {
                 val headers =
                     Json.parseToJsonElement(rawHeaders).jsonObject.mapValues { (_, value) ->
-                        value.toString().removeSurrounding("\"")
+                        value.jsonPrimitive.content
                     }
                 videoPlayerViewModel.setVideoHeaders(headers)
             } catch (_: Throwable) {
@@ -130,10 +139,12 @@ class VideoPlayerFragment : BaseFragment() {
         videoPlayerViewModel.setVideoUrl(iUrl)
 
         val url = videoPlayerViewModel.videoUrl.get() ?: Uri.EMPTY
-        // The "Cookie" header will be passed here, but OkHttp using CookieJar
         val headers = videoPlayerViewModel.videoHeaders.get() ?: emptyMap()
 
-        val mediaFactory = createMediaFactory(headers, url.toString().startsWith("http"))
+        val mediaFactory = createMediaFactory(headers, url)
+        val mime = arguments?.getString(VIDEO_MIME)
+        val height = arguments?.getInt(VIDEO_HEIGHT) ?: 0
+        val formatId = arguments?.getString(VIDEO_FORMAT_ID)
 
         player = ExoPlayer.Builder(requireContext())
             .setRenderersFactory(createRenderFactory())
@@ -158,24 +169,50 @@ class VideoPlayerFragment : BaseFragment() {
             currentBinding.videoView.setShowBuffering(SHOW_BUFFERING_WHEN_PLAYING)
 
             player?.addListener(object : Player.Listener {
-                override fun onPlayerError(error: PlaybackException) {
-                    if (videoPlayerViewModel.videoUrl.get().toString().startsWith("http")) {
-                        AlertDialog.Builder(requireContext())
-                            .setTitle("Download Only")
-                            .setMessage("This video supports only download.")
-                            .setPositiveButton("OK") { dialog, _ ->
-                                dialog.dismiss()
-                                handleClose()
-                            }
-                            .show()
+                override fun onTracksChanged(tracks: Tracks) {
+                    if (mime == null || (height <= 0 && formatId == null)) return
+                    val current = player ?: return
+                    val videos = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
+                        .flatMap { group ->
+                            (0 until group.length).filter { group.isTrackSupported(it) }
+                                .map { group to it }
+                        }
+                    // yt-dlp prefixes DASH representation IDs with the extractor's MPD name.
+                    val (group, index) = videos.firstOrNull { (group, index) ->
+                        val track = group.getTrackFormat(index)
+                        val id = track.id
+                        mime == MimeTypes.APPLICATION_MPD && !id.isNullOrBlank() &&
+                            (height <= 0 || track.height == height) &&
+                            (formatId == id || formatId?.endsWith("-$id") == true)
+                    } ?: videos.firstOrNull { (group, index) ->
+                        height > 0 && group.getTrackFormat(index).height == height
+                    } ?: return
+                    val override = TrackSelectionOverride(group.mediaTrackGroup, index)
+                    val params = current.trackSelectionParameters
+                    if (params.overrides[group.mediaTrackGroup] != override) {
+                        current.trackSelectionParameters = params.buildUpon()
+                            .setOverrideForType(override).build()
                     }
-                    Toast.makeText(context, error.message, Toast.LENGTH_LONG).show()
+                }
+
+                override fun onPlayerError(error: PlaybackException) {
+                    if (!isAdded) return
+                    val status = generateSequence<Throwable>(error) { it.cause }
+                        .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
+                        .firstOrNull()?.responseCode
+                    val detail = status?.let { "HTTP $it" } ?: error.errorCodeName
+                    AlertDialog.Builder(requireContext())
+                        .setTitle(R.string.playback_failed)
+                        .setMessage(detail)
+                        .setPositiveButton(android.R.string.ok) { _, _ -> handleClose() }
+                        .setOnCancelListener { handleClose() }
+                        .show()
                 }
             })
 
             if (url != Uri.EMPTY) {
                 try {
-                    val mediaItem: MediaItem = MediaItem.fromUri(url)
+                    val mediaItem = MediaItem.Builder().setUri(url).setMimeType(mime).build()
                     player?.setMediaItem(mediaItem)
                     player?.prepare()
                     player?.playWhenReady = true
@@ -308,11 +345,24 @@ class VideoPlayerFragment : BaseFragment() {
 
     private fun createMediaFactory(
         headers: Map<String, String>,
-        isHttp: Boolean
+        url: Uri
     ): DefaultMediaSourceFactory {
-        val dataSourceFactory: DataSource.Factory = if (isHttp) {
-            OkHttpDataSource.Factory(okHttpClient.getProxyOkHttpClient())
-                .setDefaultRequestProperties(headers)
+        val dataSourceFactory: DataSource.Factory = if (url.scheme in listOf("http", "https")) {
+            // Media3 computes Range for every seek. Page credentials must not follow CDN redirects.
+            val ignored = setOf("range", "if-range", "host", "content-length", "accept-encoding",
+                "connection", "proxy-authorization", "if-none-match", "if-modified-since")
+            val properties = headers.filterKeys { it.lowercase() !in ignored }
+            val client = okHttpClient.getProxyOkHttpClient().newBuilder()
+                .addNetworkInterceptor { chain ->
+                    val request = chain.request()
+                    val target = request.url
+                    val port = if (url.port >= 0) url.port else if (url.scheme == "https") 443 else 80
+                    val sameOrigin = target.host == url.host && target.port == port && target.scheme == url.scheme
+                    chain.proceed(if (sameOrigin) request else request.newBuilder()
+                        .removeHeader("Cookie").removeHeader("Authorization").build())
+                }.build()
+            OkHttpDataSource.Factory(client)
+                .setDefaultRequestProperties(properties)
         } else {
             DefaultDataSource.Factory(requireContext())
         }

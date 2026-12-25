@@ -66,6 +66,7 @@ import com.myAllVideoBrowser.util.AppUtil
 import com.myAllVideoBrowser.util.FileNameCleaner
 import com.myAllVideoBrowser.util.VideoUtils
 import com.myAllVideoBrowser.util.get
+import com.myAllVideoBrowser.util.reportedHeight
 import com.myAllVideoBrowser.util.proxy_utils.CustomProxyController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -323,11 +324,27 @@ class WebTabFragment : BaseWebTabFragment() {
         videoInfo: VideoInfo, format: String, isForce: Boolean
     ) {
         val selected = videoInfo.formats.allFormats().find { it.id == format } ?: return
-        val headers = if (isForce) "{}" else JSONObject(selected.httpHeaders.orEmpty()).toString()
+        val source = selected.playbackUrl ?: return
+        val headers = if (isForce) emptyMap() else selected.httpHeaders.orEmpty()
+        val origin = Uri.parse(videoInfo.originalUrl)
+        val media = Uri.parse(source)
+        val sameSite = videoInfo.isRegularDownload ||
+            (origin.scheme == media.scheme && origin.authority == media.authority)
+        val properties = headers.filterKeys {
+            sameSite || !it.equals("Cookie", true) && !it.equals("Authorization", true)
+        }
         startActivity(Intent(requireContext(), VideoPlayerActivity::class.java).apply {
             putExtra(VideoPlayerFragment.VIDEO_NAME, videoInfo.title)
-            putExtra(VideoPlayerFragment.VIDEO_URL, selected.url)
-            putExtra(VideoPlayerFragment.VIDEO_HEADERS, headers)
+            putExtra(VideoPlayerFragment.VIDEO_URL, source)
+            // Signed CDN URLs often have no extension from which Media3 could infer the protocol.
+            if (selected.isMpd && (selected.manifestUrl != null || videoInfo.isDetectedBySuperX)) {
+                putExtra(VideoPlayerFragment.VIDEO_MIME, "application/dash+xml")
+            } else if (selected.isM3u8) {
+                putExtra(VideoPlayerFragment.VIDEO_MIME, "application/x-mpegURL")
+            }
+            putExtra(VideoPlayerFragment.VIDEO_HEIGHT, selected.reportedHeight() ?: 0)
+            putExtra(VideoPlayerFragment.VIDEO_FORMAT_ID, selected.formatId)
+            putExtra(VideoPlayerFragment.VIDEO_HEADERS, JSONObject(properties).toString())
         })
     }
 

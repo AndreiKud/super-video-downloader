@@ -150,10 +150,24 @@ open class VideoServiceLocal(
                     val size = f.optString("resolution").lowercase().split('x')
                     if (vcodec == "none" && acodec == "none") continue
 
+                    val protocol = f.optString("protocol")
+                    val note = localizedNote.ifBlank {
+                        if (protocol.startsWith("http_dash_segments")) {
+                            if (vcodec == "none") "DASH audio" else "DASH video"
+                        } else ""
+                    }
+                    val mediaHeaders = url.headers.newBuilder()
+                    f.optJSONObject("http_headers")?.let { headers ->
+                        for (name in headers.keys()) {
+                            if (name.lowercase() in setOf("user-agent", "referer", "origin", "accept-language")) {
+                                headers.optString(name).takeIf { it.isNotBlank() }?.let { mediaHeaders.set(name, it) }
+                            }
+                        }
+                    }
                     val entity = VideoFormatEntity(
                         formatId = f.optString("format_id"),
                         format = f.optString("format"),
-                        formatNote = localizedNote,
+                        formatNote = note,
                         url = f.optString("url"),
                         ext = f.optString("ext"),
                         vcodec = vcodec,
@@ -170,8 +184,8 @@ open class VideoServiceLocal(
                         fileSizeApproximate = f.optLong("filesize_approx", 0L),
                         bitrate = f.optDouble("vbr", 0.0).takeIf { it > 0 }?.let { (it * 1000).toLong() },
                         duration = videoDuration * 1000,
-                        manifestUrl = f.optString("manifest_url"),
-                        httpHeaders = url.headers.toMap()
+                        manifestUrl = f.optString("manifest_url").takeIf { it.startsWith("http") },
+                        httpHeaders = mediaHeaders.build().toMap()
                     )
                     formats.add(entity)
                 }
