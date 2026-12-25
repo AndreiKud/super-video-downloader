@@ -33,40 +33,25 @@
             android:layout_height="wrap_content"
             android:padding="16dp">
 
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/video_title_layout"
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                android:layout_width="match_parent"
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/video_title"
+                style="@style/TextAppearance.Material3.TitleMedium"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:hint="@string/video_title_edit"
-                app:endIconMode="clear_text"
-                app:layout_constraintTop_toTopOf="parent">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/video_title_edit"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:imeOptions="actionDone"
-                    android:inputType="text"
-                    android:singleLine="true" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/video_title_rename_button"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/video_menu_rename"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:text="@{videoInfo.title}"
+                android:textColor="?attr/colorOnSurface"
                 app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintTop_toBottomOf="@id/video_title_layout" />
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent" />
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/urlTextView"
                 style="@style/TextAppearance.Material3.BodySmall"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="4dp"
                 android:background="?attr/selectableItemBackground"
                 android:clickable="true"
                 android:focusable="true"
@@ -76,7 +61,7 @@
                 android:textColor="?attr/colorOnSurfaceVariant"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@id/video_title_rename_button" />
+                app:layout_constraintTop_toBottomOf="@id/video_title" />
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/typeTextView"
@@ -148,7 +133,7 @@
                     android:layout_weight="1"
                     android:paddingStart="8dp"
                     android:paddingEnd="8dp"
-                    android:onClick="@{() -> dialogListener.onDownloadVideo(videoInfo, viewModel.selectedFormats.get(videoInfo.id), viewModel.formatsTitles.get(videoInfo.id))}"
+                    android:onClick="@{() -> dialogListener.onDownloadVideo(videoInfo, viewModel.selectedFormats.get(videoInfo.id))}"
                     android:text="@string/dialog_download_video"
                     app:icon="@drawable/ic_download_24dp"
                     app:iconGravity="textStart"

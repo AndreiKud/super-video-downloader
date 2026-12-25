@@ -14,7 +14,6 @@ import com.myAllVideoBrowser.ui.component.adapter.DownloadTabListener
 import com.myAllVideoBrowser.ui.main.base.BaseFragment
 import com.myAllVideoBrowser.ui.main.home.MainActivity
 import com.myAllVideoBrowser.ui.main.progress.WrapContentLinearLayoutManager
-import com.myAllVideoBrowser.util.AppUtil
 import com.myAllVideoBrowser.util.get
 import javax.inject.Inject
 
@@ -24,9 +23,6 @@ class DetectedVideosTabFragment : BaseFragment() {
 
     @Inject
     lateinit var mainActivity: MainActivity
-
-    @Inject
-    lateinit var appUtil: AppUtil
 
     private lateinit var binding: FragmentDetectedVideosTabBinding
 
@@ -50,8 +46,7 @@ class DetectedVideosTabFragment : BaseFragment() {
                 VideoInfoAdapter(
                     it.detectedVideosList.get()?.toList() ?: emptyList(),
                     it,
-                    it1,
-                    appUtil,
+                    it1
                 )
             }
         }

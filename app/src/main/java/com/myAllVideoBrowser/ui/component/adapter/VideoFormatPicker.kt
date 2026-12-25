@@ -37,9 +37,7 @@ interface DownloadTabVideoListener {
         videoInfo: VideoInfo, format: String, isForce: Boolean
     )
 
-    fun onDownloadVideo(
-        videoInfo: VideoInfo, format: String, videoTitle: String
-    )
+    fun onDownloadVideo(videoInfo: VideoInfo, format: String)
 }
 
 interface DownloadDialogListener : DownloadVideoListener, CandidateFormatListener {

@@ -333,16 +333,14 @@ class WebTabFragment : BaseWebTabFragment() {
         })
     }
 
-    private fun onVideoDownloadPropagate(
-        videoInfo: VideoInfo, videoTitle: String, format: String
-    ) {
+    private fun onVideoDownloadPropagate(videoInfo: VideoInfo, format: String) {
         val selected = videoInfo.formats.allFormats().find { it.id == format } ?: run {
             Toast.makeText(requireContext(), R.string.format_unavailable, Toast.LENGTH_SHORT).show()
             return
         }
         val info = videoInfo.copy(
             id = UUID.randomUUID().toString(),
-            title = FileNameCleaner.cleanFileName(videoTitle),
+            title = FileNameCleaner.cleanFileName(videoInfo.title),
             formats = VideFormatEntityList(listOf(selected))
         )
 
@@ -684,10 +682,8 @@ class WebTabFragment : BaseWebTabFragment() {
             onVideoPreviewPropagate(videoInfo, format, isForce)
         }
 
-        override fun onDownloadVideo(
-            videoInfo: VideoInfo, format: String, videoTitle: String
-        ) {
-            onVideoDownloadPropagate(videoInfo, videoTitle, format)
+        override fun onDownloadVideo(videoInfo: VideoInfo, format: String) {
+            onVideoDownloadPropagate(videoInfo, format)
         }
 
         override fun onSelectFormat(videoInfo: VideoInfo, format: String) {

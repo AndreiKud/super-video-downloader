@@ -1,11 +1,7 @@
 package com.myAllVideoBrowser.ui.component.adapter
 
-import android.annotation.SuppressLint
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.ViewGroup
-import android.view.inputmethod.EditorInfo
 import androidx.databinding.DataBindingUtil
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
@@ -13,14 +9,11 @@ import com.myAllVideoBrowser.R
 import com.myAllVideoBrowser.data.local.room.entity.VideoInfo
 import com.myAllVideoBrowser.databinding.ItemVideoInfoBinding
 import com.myAllVideoBrowser.ui.main.home.browser.detectedVideos.VideoDetectionTabViewModel
-import com.myAllVideoBrowser.util.AppUtil
-import com.myAllVideoBrowser.util.get
 
 class VideoInfoAdapter(
     videoInfoList: List<VideoInfo>,
     private val model: VideoDetectionTabViewModel,
-    private val downloadVideoListener: DownloadTabListener,
-    private val appUtil: AppUtil
+    private val downloadVideoListener: DownloadTabListener
 ) :
     RecyclerView.Adapter<VideoInfoAdapter.VideoInfoViewHolder>() {
 
@@ -42,57 +35,19 @@ class VideoInfoAdapter(
     class VideoInfoViewHolder(
         val binding: ItemVideoInfoBinding,
         val model: VideoDetectionTabViewModel,
-        private val candidateFormatListener: DownloadTabListener,
-        private val appUtil: AppUtil
+        private val candidateFormatListener: DownloadTabListener
     ) :
         RecyclerView.ViewHolder(binding.root) {
         private var picker: VideoFormatPicker? = null
 
-        private val textWatcher = object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                val title = s.toString()
-                binding.videoInfo?.id?.let { videoId ->
-                    val titlesF = model.formatsTitles.get()?.toMutableMap() ?: mutableMapOf()
-                    titlesF[videoId] = title
-                    model.setFormatsTitles(titlesF)
-                }
-            }
-
-            override fun afterTextChanged(s: Editable?) {}
-        }
-
-        @SuppressLint("ClickableViewAccessibility", "SetTextI18n")
         fun bind(info: VideoInfo) {
             with(binding) {
-                videoTitleEdit.removeTextChangedListener(textWatcher)
-
-                val titles = model.formatsTitles.get()?.toMutableMap() ?: mutableMapOf()
-                titles[info.id] = titles[info.id] ?: info.title
-                model.setFormatsTitles(titles)
-
                 videoInfo = info
                 picker?.stop()
                 picker = VideoFormatPicker(binding, info, model, candidateFormatListener).also {
                     it.bind()
                     if (itemView.isAttachedToWindow) it.start()
                 }
-                videoTitleRenameButton.setOnClickListener {
-                    videoTitleEdit.requestFocus()
-                    this.videoTitleEdit.selectAll()
-                    appUtil.showSoftKeyboard(videoTitleEdit)
-                }
-
-                this.videoTitleEdit.setOnEditorActionListener { _, actionId, _ ->
-                    if (actionId == EditorInfo.IME_ACTION_DONE) {
-                        this.videoTitleEdit.clearFocus()
-                        appUtil.hideSoftKeyboard(videoTitleEdit)
-                        false
-                    } else false
-                }
-
-                videoTitleEdit.setText(titles[info.id])
-
                 viewModel = model
 
                 audioOnlyCheckbox.setOnCheckedChangeListener(null)
@@ -102,8 +57,6 @@ class VideoInfoAdapter(
                 }
 
                 dialogListener = candidateFormatListener
-
-                videoTitleEdit.addTextChangedListener(textWatcher)
 
                 executePendingBindings()
             }
@@ -121,7 +74,7 @@ class VideoInfoAdapter(
             false
         )
 
-        return VideoInfoViewHolder(binding, model, downloadVideoListener, appUtil)
+        return VideoInfoViewHolder(binding, model, downloadVideoListener)
     }
 
     override fun onBindViewHolder(holder: VideoInfoViewHolder, position: Int) {
