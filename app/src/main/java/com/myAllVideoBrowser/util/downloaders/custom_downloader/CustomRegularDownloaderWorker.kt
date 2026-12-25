@@ -9,6 +9,9 @@ import androidx.core.net.toUri
 import androidx.work.WorkerParameters
 import com.myAllVideoBrowser.R
 import com.myAllVideoBrowser.util.AppLogger
+import com.myAllVideoBrowser.util.downloaders.RequiredTracks
+import com.myAllVideoBrowser.util.downloaders.hasPlayableSamples
+import com.myAllVideoBrowser.util.downloaders.isMp4OrWebM
 import com.myAllVideoBrowser.util.FfmpegProcessor
 import com.myAllVideoBrowser.util.FileUtil
 import com.myAllVideoBrowser.util.downloaders.generic_downloader.GenericDownloader
@@ -18,6 +21,7 @@ import com.myAllVideoBrowser.util.downloaders.generic_downloader.workers.Generic
 import com.myAllVideoBrowser.util.downloaders.generic_downloader.workers.Progress
 import com.myAllVideoBrowser.util.downloaders.super_x_downloader.DownloaderUtils
 import java.io.File
+import java.io.IOException
 import java.net.URL
 import java.util.Date
 import kotlin.coroutines.resume
@@ -90,11 +94,12 @@ class CustomRegularDownloaderWorker(appContext: Context, workerParams: WorkerPar
         CustomRegularDownloader.deleteHeadersStringFromSharedPreferences(applicationContext, taskId)
 
         try {
-            item.also {
-                it.percent = progressCached.currentBytes / progressCached.totalBytes.toFloat() * 100
+            if (item.taskState == VideoTaskState.SUCCESS && fileMovedSuccess) {
+                progressCached = Progress(item.totalSize, item.totalSize)
+                item.percent = 100F
+            } else if (progressCached.totalBytes > 0) {
+                item.percent = progressCached.currentBytes / progressCached.totalBytes.toFloat() * 100
             }
-            val result =
-                if (item.taskState == VideoTaskState.ERROR) Result.failure() else Result.success()
 
             val progressInfo = if (item.taskState == VideoTaskState.SUCCESS && !fileMovedSuccess) {
                 item.taskState = VideoTaskState.ERROR
@@ -116,7 +121,7 @@ class CustomRegularDownloaderWorker(appContext: Context, workerParams: WorkerPar
             val notificationData = notificationsHelper.createNotificationBuilder(item)
             showNotificationFinal(notificationData.first, notificationData.second)
 
-            getContinuation().resume(result)
+            getContinuation().resume(if (item.taskState == VideoTaskState.ERROR) Result.failure() else Result.success())
         } catch (e: Throwable) {
             AppLogger.e("FINISHING UNEXPECTED ERROR $item ${e.message}")
             e.printStackTrace()
@@ -229,67 +234,40 @@ class CustomRegularDownloaderWorker(appContext: Context, workerParams: WorkerPar
             }
 
             val finalSource = processedUri ?: sourcePath.toUri()
-            if (!finalSource.toFile().exists() && target.toUri().toFile().exists()) {
-                val finalSize = File(target).length()
-                val finalItem = item.apply {
-                    taskState = VideoTaskState.SUCCESS
-                    filePath = target
-                    lineInfo = applicationContext.getString(R.string.download_success)
-                    totalSize = finalSize
-                    downloadSize = finalSize
-                }
-                finishWork(finalItem)
-
-                return
-            }
             AppLogger.d("START MOVING... $finalSource -> $target")
+            val completed = finalSource.toFile()
+            val completedSize = completed.length()
+            val required = if (isAudioOnlyExtract || completed.extension.equals("mp3", true)) {
+                RequiredTracks.AUDIO
+            } else RequiredTracks.VIDEO
+            if (completedSize <= 0L || (completed.isMp4OrWebM() && !completed.hasPlayableSamples(required))) {
+                throw IOException(applicationContext.getString(R.string.download_incomplete_media))
+            }
             fileMovedSuccess =
                 fileUtil.moveMedia(applicationContext, finalSource, File(target).toUri())
             AppLogger.d("END MOVING... fileMovedSuccess: $fileMovedSuccess")
 
-            if (fileMovedSuccess) {
-                finalSource.toFile().parentFile?.deleteRecursively()
-            }
-            val finalItem: VideoTaskItem?
-            if (!fileMovedSuccess) {
-                throw Error("File Move error")
-            } else {
-                val finalSize = File(target).length()
-                finalItem = item.apply {
-                    taskState = VideoTaskState.SUCCESS
-                    filePath = target
-                    lineInfo = applicationContext.getString(R.string.download_success)
-                    totalSize = finalSize
-                    downloadSize = finalSize
-                }
-                finalSource.toFile().parentFile?.deleteRecursively()
-            }
-
-            finishWork(finalItem)
+            if (!fileMovedSuccess) throw IOException(applicationContext.getString(R.string.media_move_error))
+            finalSource.toFile().parentFile?.deleteRecursively()
+            finishWork(item.apply {
+                taskState = VideoTaskState.SUCCESS
+                filePath = target
+                lineInfo = applicationContext.getString(R.string.download_success)
+                totalSize = completedSize
+                downloadSize = completedSize
+            })
 
         } catch (e: Throwable) {
-            val targetFl = File(target)
-            if (targetFl.exists()) {
-                sourcePath.parentFile?.deleteRecursively()
-                AppLogger.d("Target file exists $targetFl  marking success ${item.mId}")
-                finishWork(item.also { it.taskState = VideoTaskState.SUCCESS })
-            } else {
-                AppLogger.e("Error during post-processing ${e.printStackTrace()}")
-
+            AppLogger.e("Error during post-processing: ${e.message}")
+            finishWork(item.also {
                 if (sourcePath.parentFile?.exists() != true) {
-                    // was delete
-                    finishWork(item.also {
-                        it.taskState = VideoTaskState.CANCELED
-                        it.errorMessage = applicationContext.getString(R.string.download_canceled)
-                    })
+                    it.taskState = VideoTaskState.CANCELED
+                    it.errorMessage = applicationContext.getString(R.string.download_canceled)
                 } else {
-                    // regular error
-                    finishWork(item.also {
-                        it.taskState = VideoTaskState.ERROR
-                        it.errorMessage = e.message
-                    })
+                    it.taskState = VideoTaskState.ERROR
+                    it.errorMessage = e.message
                 }
-            }
+            })
         }
     }
 

@@ -155,6 +155,7 @@
     <string name="download_audio_only">Только аудио</string>
     <string name="stream_quality">Качество</string>
     <string name="show_stream_url">%1$s · Показать ссылку</string>
+    <string name="download_incomplete_media">Файл неполный или не содержит читаемых медиаданных.</string>
     <string name="download_error">Ошибка</string>
     <string name="download_canceled">Отменено</string>
     <string name="browser_tab">Браузер</string>

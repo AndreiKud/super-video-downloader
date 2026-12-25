@@ -2,8 +2,6 @@ package com.myAllVideoBrowser.util.downloaders.youtubedl_downloader
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.media.MediaExtractor
-import android.media.MediaFormat
 import android.util.Base64
 import androidx.core.net.toUri
 import androidx.work.WorkerParameters
@@ -18,6 +16,8 @@ import com.myAllVideoBrowser.util.downloaders.generic_downloader.workers.Generic
 import com.google.gson.Gson
 import com.myAllVideoBrowser.R
 import com.myAllVideoBrowser.util.AppLogger
+import com.myAllVideoBrowser.util.downloaders.RequiredTracks
+import com.myAllVideoBrowser.util.downloaders.hasPlayableSamples
 import com.myAllVideoBrowser.util.FileUtil
 import com.myAllVideoBrowser.util.Memory
 import com.yausername.youtubedl_android.YoutubeDL
@@ -322,7 +322,10 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
             ) {
                 throw YoutubeDLException(applicationContext.getString(R.string.download_output_missing))
             }
-            if (!audioOnly && !hasVideoAndAudio(output, expectedDurationMs)) {
+            val duration = expectedDurationMs.takeUnless {
+                inputData.getBoolean(GenericDownloader.Constants.IS_LIVE, false)
+            }
+            if (!audioOnly && !output.hasPlayableSamples(RequiredTracks.BOTH, duration)) {
                 throw YoutubeDLException(applicationContext.getString(R.string.download_tracks_missing))
             }
             if (getDone() || isStopped) return
@@ -330,38 +333,6 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
             if (task.taskState == VideoTaskState.SUCCESS) tmpFile.deleteRecursively()
         } finally {
             report.delete()
-        }
-    }
-
-    private fun hasVideoAndAudio(file: File, durationMs: Long?): Boolean {
-        val extractor = MediaExtractor()
-        return try {
-            extractor.setDataSource(file.absolutePath)
-            // An initialization segment can advertise both tracks yet contain no playable samples.
-            fun hasSamples(prefix: String): Boolean {
-                val index = (0 until extractor.trackCount).firstOrNull {
-                    extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith(prefix) == true
-                } ?: return false
-                extractor.selectTrack(index)
-                return try {
-                    extractor.seekTo(0, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
-                    if (extractor.sampleTrackIndex != index) return false
-                    if (prefix == "video/" && durationMs != null && durationMs > 30_000 &&
-                        !inputData.getBoolean(GenericDownloader.Constants.IS_LIVE, false)) {
-                        val durationUs = TimeUnit.MILLISECONDS.toMicros(durationMs)
-                        extractor.seekTo(durationUs / 2, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
-                        if (extractor.sampleTime < durationUs / 4) return false
-                    }
-                    extractor.sampleTrackIndex == index
-                } finally {
-                    extractor.unselectTrack(index)
-                }
-            }
-            hasSamples("video/") && hasSamples("audio/")
-        } catch (_: Exception) {
-            false
-        } finally {
-            extractor.release()
         }
     }
 

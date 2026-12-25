@@ -8,6 +8,8 @@ import androidx.work.WorkerParameters
 import com.antonkarpenko.ffmpegkit.FFmpegKit
 import com.myAllVideoBrowser.R
 import com.myAllVideoBrowser.util.AppLogger
+import com.myAllVideoBrowser.util.downloaders.RequiredTracks
+import com.myAllVideoBrowser.util.downloaders.hasPlayableSamples
 import com.myAllVideoBrowser.util.downloaders.generic_downloader.GenericDownloader
 import com.myAllVideoBrowser.util.downloaders.generic_downloader.models.VideoTaskItem
 import com.myAllVideoBrowser.util.downloaders.generic_downloader.models.VideoTaskState
@@ -802,6 +804,7 @@ class SuperXDownloaderWorker(appContext: Context, workerParams: WorkerParameters
         AppLogger.d("SuperX: Finishing work for task $taskId with state ${item.taskState}  error message: ${item.errorMessage}")
 
         handleTaskCompletion(item.also {
+            if (it.taskState == VideoTaskState.SUCCESS) return@also
             val cachedCurrentBytes = progressCached?.currentBytes
             val cachedTotalBytes = progressCached?.totalBytes
             if (cachedCurrentBytes != null) {
@@ -846,6 +849,15 @@ class SuperXDownloaderWorker(appContext: Context, workerParams: WorkerParameters
             VideoTaskState.SUCCESS -> {
                 val isAudioOnlyExtract =
                     inputData.getBoolean(GenericDownloader.Constants.IS_AUDIO_ONLY_EXTRACT, false)
+                val required = if (isAudioOnlyExtract) RequiredTracks.AUDIO else RequiredTracks.VIDEO
+                val duration = inputData.getLong(GenericDownloader.Constants.DURATION, 0L)
+                    .takeUnless { item.isLive }
+                if (!sourcePath.hasPlayableSamples(required, duration)) {
+                    item.taskState = VideoTaskState.ERROR
+                    item.errorMessage = applicationContext.getString(R.string.download_incomplete_media)
+                    saveProgress(item.mId, finalProgress, item.taskState, item.errorMessage)
+                    return
+                }
                 var fileName = item.fileName
                 if (isAudioOnlyExtract && !fileName.endsWith(".mp3", true)) {
                     fileName = fileName.substringBeforeLast(".") + ".mp3"
