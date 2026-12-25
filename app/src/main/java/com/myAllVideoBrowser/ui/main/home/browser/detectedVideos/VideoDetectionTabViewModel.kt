@@ -68,12 +68,19 @@ class VideoDetectionTabViewModel @Inject constructor(
     val selectedFormats: LiveData<Map<String, String>> = _selectedFormats
     private val _formatsTitles = MutableLiveData<Map<String, String>>(emptyMap())
     val formatsTitles: LiveData<Map<String, String>> = _formatsTitles
-    private val _selectedFormatUrl = MutableLiveData("")
-    val selectedFormatUrl: LiveData<String> = _selectedFormatUrl
+    private val manualSelections = mutableSetOf<String>()
 
-    fun setSelectedFormats(formats: Map<String, String>) { _selectedFormats.value = formats }
+    fun selectFormat(videoId: String, formatId: String, manual: Boolean = false) {
+        if (manual) manualSelections.add(videoId)
+        if (_selectedFormats.value?.get(videoId) != formatId) {
+            _selectedFormats.value = _selectedFormats.value.orEmpty() + (videoId to formatId)
+        }
+    }
+
+    fun manualSelection(videoId: String): String? =
+        _selectedFormats.value?.get(videoId)?.takeIf { videoId in manualSelections }
+
     fun setFormatsTitles(titles: Map<String, String>) { _formatsTitles.value = titles }
-    fun setSelectedFormatUrl(url: String) { _selectedFormatUrl.value = url }
 
     private data class Check(val job: Job, val visible: Boolean)
     private val checks = mutableMapOf<String, Check>()
@@ -179,7 +186,7 @@ class VideoDetectionTabViewModel @Inject constructor(
         _detectedVideosList.value = emptySet()
         _selectedFormats.value = emptyMap()
         _formatsTitles.value = emptyMap()
-        _selectedFormatUrl.value = ""
+        manualSelections.clear()
         updateButton()
         val address = url.toHttpUrlOrNull() ?: return
         if (!settingsModel.getIsFindVideoByUrl().get() ||

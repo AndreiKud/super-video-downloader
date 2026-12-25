@@ -798,10 +798,7 @@ class WebTabFragment : BaseWebTabFragment() {
         }
 
         override fun onSelectFormat(videoInfo: VideoInfo, format: String) {
-            val formats =
-                videoDetectionTabViewModel.selectedFormats.get()?.toMutableMap() ?: mutableMapOf()
-            formats[videoInfo.id] = format
-            videoDetectionTabViewModel.setSelectedFormats(formats)
+            videoDetectionTabViewModel.selectFormat(videoInfo.id, format, manual = true)
         }
 
         override fun onFormatUrlShare(videoInfo: VideoInfo, format: String): Boolean {
@@ -814,7 +811,7 @@ class WebTabFragment : BaseWebTabFragment() {
 
             ShareCompat.IntentBuilder(mainActivity).setType("text/plain")
                 .setChooserTitle("Share Link")
-                .setText(foundFormat.url).startChooser()
+                .setText(foundFormat.playbackUrl).startChooser()
             return true
         }
     }

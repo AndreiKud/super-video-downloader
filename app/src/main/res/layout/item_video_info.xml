@@ -67,9 +67,12 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:ellipsize="middle"
-                android:maxLines="1"
-                android:text="@{viewModel.selectedFormatUrl}"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:minHeight="40dp"
+                android:breakStrategy="simple"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
@@ -87,35 +90,32 @@
                 app:layout_constraintTop_toBottomOf="@id/urlTextView"
                 tools:text="M3U8 List" />
 
-            <com.google.android.material.textview.MaterialTextView
-                android:id="@+id/sizeTextView"
-                style="@style/TextAppearance.Material3.BodyMedium"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:textColor="?attr/colorOnSurface"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@id/typeTextView"
-                tools:text="Download Size: 12.5 MB" />
-
             <com.google.android.material.checkbox.MaterialCheckBox
                 android:id="@+id/audio_only_checkbox"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Only Audio"
+                android:text="@string/download_audio_only"
                 android:checked="@{videoInfo.isAudioOnlyExtract}"
                 app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@id/sizeTextView" />
+                app:layout_constraintTop_toBottomOf="@id/typeTextView" />
 
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/candidatesList"
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/format_menu"
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:contentDescription="@string/player_resolution"
-                app:layout_constraintTop_toBottomOf="@id/audio_only_checkbox"
-                tools:listitem="@android:layout/simple_list_item_1" />
+                android:hint="@string/stream_quality"
+                app:layout_constraintTop_toBottomOf="@id/audio_only_checkbox">
+
+                <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                    android:id="@+id/format_picker"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="none"
+                    android:saveEnabled="false"
+                    tools:text="1080p · VP9" />
+            </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/tv_preview"
@@ -128,7 +128,7 @@
                 app:icon="@drawable/ic_video_24dp"
                 app:layout_constraintEnd_toStartOf="@+id/tv_share"
                 app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@id/candidatesList" />
+                app:layout_constraintTop_toBottomOf="@id/format_menu" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/tv_share"

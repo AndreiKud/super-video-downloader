@@ -1,80 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools">
-
-    <data>
-
-        <import type="android.view.View" />
-
-        <variable
-            name="listener"
-            type="com.myAllVideoBrowser.ui.component.adapter.CandidateFormatListener" />
-
-        <variable
-            name="download_candidate"
-            type="String" />
-
-        <variable
-            name="is_candidate_selected"
-            type="Boolean" />
-
-        <variable
-            name="videoInfo"
-            type="com.myAllVideoBrowser.data.local.room.entity.VideoInfo" />
-
-    </data>
-
-    <com.google.android.material.card.MaterialCardView
-        android:id="@+id/card_item"
-        style="?attr/materialCardViewElevatedStyle"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_margin="6dp"
-        android:checkable="true"
-        android:checked="@{is_candidate_selected}"
-        android:onClick="@{() -> listener.onSelectFormat(videoInfo, download_candidate)}"
-        android:onLongClick="@{() -> listener.onFormatUrlShare(videoInfo, download_candidate)}"
-        android:contentDescription="@{download_candidate}"
-        app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-        app:cardCornerRadius="16dp"
-        app:checkedIconMargin="8dp"
-        app:checkedIconSize="20dp"
-        app:checkedIconTint="?attr/colorPrimary"
-        app:strokeColor="?attr/colorOutlineVariant"
-        app:cardStrokeWidth="@{is_candidate_selected ? @dimen/stroke_normal : @dimen/stroke_small}">
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:minWidth="116dp"
-            android:orientation="vertical"
-            android:padding="12dp"
-            android:importantForAccessibility="no">
-
-            <com.google.android.material.textview.MaterialTextView
-                android:id="@+id/tv_title"
-                android:layout_marginStart="24dp"
-                android:layout_marginEnd="24dp"
-                style="@style/TextAppearance.Material3.TitleMedium"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:duplicateParentState="true"
-                android:textColor="?attr/colorOnSurface"
-                tools:text="Вариант 12" />
-
-            <com.google.android.material.textview.MaterialTextView
-                android:id="@+id/tv_data"
-                style="@style/TextAppearance.Material3.BodySmall"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:duplicateParentState="true"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:gravity="center"
-                tools:text="avc1\n12.5 MB" />
-        </LinearLayout>
-
-    </com.google.android.material.card.MaterialCardView>
-</layout>
+<com.google.android.material.textview.MaterialTextView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="48dp"
+    android:gravity="center_vertical"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:paddingTop="12dp"
+    android:paddingBottom="12dp"
+    android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
+    android:textColor="?attr/colorOnSurface" />

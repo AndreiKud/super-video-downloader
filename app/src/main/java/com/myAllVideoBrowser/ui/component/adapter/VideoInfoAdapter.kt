@@ -7,16 +7,13 @@ import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import androidx.databinding.DataBindingUtil
-import androidx.lifecycle.Observer
 import androidx.recyclerview.widget.DiffUtil
-import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.myAllVideoBrowser.R
 import com.myAllVideoBrowser.data.local.room.entity.VideoInfo
 import com.myAllVideoBrowser.databinding.ItemVideoInfoBinding
 import com.myAllVideoBrowser.ui.main.home.browser.detectedVideos.VideoDetectionTabViewModel
 import com.myAllVideoBrowser.util.AppUtil
-import com.myAllVideoBrowser.util.FileUtil
 import com.myAllVideoBrowser.util.get
 
 class VideoInfoAdapter(
@@ -34,15 +31,7 @@ class VideoInfoAdapter(
         private val appUtil: AppUtil
     ) :
         RecyclerView.ViewHolder(binding.root) {
-        private val selectedFormatsObserver = Observer<Map<String, String>> { selectedFormatsMap ->
-            val currentVideoInfo = binding.videoInfo ?: return@Observer
-
-            val curSelected = selectedFormatsMap[currentVideoInfo.id]
-            val foundFormat = currentVideoInfo.formats.allFormats().find { it.id == curSelected }
-            if (foundFormat != null) {
-                model.setSelectedFormatUrl(foundFormat.url ?: "")
-            }
-        }
+        private var picker: VideoFormatPicker? = null
 
         private val textWatcher = object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -57,7 +46,6 @@ class VideoInfoAdapter(
 
             override fun afterTextChanged(s: Editable?) {}
         }
-        private var isCallbackAdded = false
 
         @SuppressLint("ClickableViewAccessibility", "SetTextI18n")
         fun bind(info: VideoInfo) {
@@ -68,36 +56,12 @@ class VideoInfoAdapter(
                 titles[info.id] = titles[info.id] ?: info.title
                 model.setFormatsTitles(titles)
 
-                val frmts = model.selectedFormats.get()?.toMutableMap() ?: mutableMapOf()
-                val formats = info.formats.allFormats()
-                val selected = formats.find { it.id == frmts[info.id] } ?: formats.firstOrNull()
-                if (selected != null) {
-                    frmts[info.id] = selected.id
-                    model.setSelectedFormats(frmts)
-                    model.setSelectedFormatUrl(selected.url.orEmpty())
-                }
-
                 videoInfo = info
-                val typeText = if (info.isM3u8 || info.isMpd) {
-                    val isMpd = info.formats.allFormats().firstOrNull()?.isMpd == true
-                    if (isMpd) "MPD List" else "M3U8 List"
-                } else if (info.isMaster) {
-                    val isMpd = info.formats.allFormats().firstOrNull()?.isMpd == true
-                    if (isMpd) "MPD Master List" else "M3U8 Mater List"
-                } else if (info.isRegularDownload) {
-                    "Regular MP4 Download"
-                } else {
-                    ""
+                picker?.stop()
+                picker = VideoFormatPicker(binding, info, model, candidateFormatListener).also {
+                    it.bind()
+                    if (itemView.isAttachedToWindow) it.start()
                 }
-
-                if (info.isRegularDownload) {
-                    val fileSize = info.formats.allFormats().firstOrNull()?.fileSize
-                    if (fileSize != null) {
-                        val size = FileUtil.getFileSizeReadable(fileSize.toDouble())
-                        sizeTextView.text = "Download Size: $size"
-                    }
-                }
-                typeTextView.text = typeText
                 videoTitleRenameButton.setOnClickListener {
                     videoTitleEdit.requestFocus()
                     this.videoTitleEdit.selectAll()
@@ -115,20 +79,6 @@ class VideoInfoAdapter(
                 videoTitleEdit.setText(titles[info.id])
 
                 viewModel = model
-
-                val layoutManager =
-                    LinearLayoutManager(
-                        binding.root.context,
-                        RecyclerView.HORIZONTAL,
-                        false
-                    )
-                candidatesList.layoutManager = layoutManager
-                candidatesList.adapter = CandidatesListRecyclerViewAdapter(
-                    info,
-                    model.selectedFormats,
-                    candidateFormatListener,
-                    model::resolveTrack
-                )
 
                 audioOnlyCheckbox.setOnCheckedChangeListener(null)
                 audioOnlyCheckbox.isChecked = info.isAudioOnlyExtract
@@ -175,19 +125,8 @@ class VideoInfoAdapter(
             }
         }
 
-        fun addCallback() {
-            if (!isCallbackAdded) {
-                model.selectedFormats.observeForever(selectedFormatsObserver)
-                isCallbackAdded = true
-            }
-        }
-
-        fun removeCallback() {
-            if (isCallbackAdded) {
-                model.selectedFormats.removeObserver(selectedFormatsObserver)
-                isCallbackAdded = false
-            }
-        }
+        fun startInspection() = picker?.start()
+        fun stopInspection() = picker?.stop()
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VideoInfoViewHolder {
@@ -208,12 +147,12 @@ class VideoInfoAdapter(
 
     override fun onViewAttachedToWindow(holder: VideoInfoViewHolder) {
         super.onViewAttachedToWindow(holder)
-        holder.addCallback()
+        holder.startInspection()
     }
 
     override fun onViewDetachedFromWindow(holder: VideoInfoViewHolder) {
         super.onViewDetachedFromWindow(holder)
-        holder.removeCallback()
+        holder.stopInspection()
     }
 
 
