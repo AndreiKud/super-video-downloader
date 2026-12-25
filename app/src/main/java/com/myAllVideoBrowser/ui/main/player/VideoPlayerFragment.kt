@@ -1,8 +1,5 @@
 package com.myAllVideoBrowser.ui.main.player
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Bundle
@@ -15,7 +12,9 @@ import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.setPadding
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.ViewModelProvider
@@ -44,7 +43,6 @@ import com.myAllVideoBrowser.R
 import com.myAllVideoBrowser.databinding.FragmentPlayerBinding
 import com.myAllVideoBrowser.ui.main.base.BaseFragment
 import com.myAllVideoBrowser.databinding.FragmentPlayerButtonsBottomNoShadowBinding
-import com.myAllVideoBrowser.util.AppUtil
 import com.myAllVideoBrowser.util.SharedPrefHelper
 import com.myAllVideoBrowser.util.get
 import com.myAllVideoBrowser.util.proxy_utils.OkHttpProxyClient
@@ -72,9 +70,6 @@ class VideoPlayerFragment : BaseFragment() {
 
     @Inject
     lateinit var viewModelFactory: ViewModelProvider.Factory
-
-    @Inject
-    lateinit var appUtil: AppUtil
 
     @Inject
     lateinit var okHttpClient: OkHttpProxyClient
@@ -277,7 +272,11 @@ class VideoPlayerFragment : BaseFragment() {
         if (savedInstanceState?.containsKey(PREVIOUS_ORIENTATION) == true) {
             previousOrientation = savedInstanceState.getInt(PREVIOUS_ORIENTATION)
         }
-        if (previousOrientation != null) dataBinding.videoView.setFullscreenButtonState(true)
+        if (previousOrientation != null) {
+            dataBinding.videoView.setFullscreenButtonState(true)
+        } else {
+            setSystemBarsFullscreen(false)
+        }
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner) {
             if (previousOrientation != null) {
                 dataBinding.videoView.setFullscreenButtonState(false)
@@ -287,7 +286,6 @@ class VideoPlayerFragment : BaseFragment() {
         }
         handlePlayerEvents()
         videoPlayerViewModel.start()
-        getActivity(context)?.let { appUtil.hideSystemUI(it.window, dataBinding.root) }
     }
 
     private fun setupSeekGestures() {
@@ -345,35 +343,39 @@ class VideoPlayerFragment : BaseFragment() {
         val controls = dataBinding.videoView.findViewById<ViewGroup>(androidx.media3.ui.R.id.exo_controller)
         // Media3 lays out the dim layer across the entire controller, including its padding.
         controls?.clipToPadding = false
-        ViewCompat.setOnApplyWindowInsetsListener(dataBinding.root) { _, insets ->
-            // Transient system bars overlay immersive video without resizing the window.
-            val safe = insets.getInsetsIgnoringVisibility(
+        ViewCompat.setOnApplyWindowInsetsListener(dataBinding.root) { root, insets ->
+            val safe = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
-            dataBinding.toolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                setMargins(safe.left, safe.top, safe.right, 0)
+            if (previousOrientation == null) {
+                root.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+                controls?.setPadding(0)
+            } else {
+                // Keep the picture edge-to-edge while protecting controls from cutouts and visible bars.
+                root.setPadding(0)
+                controls?.setPadding(safe.left, safe.top, safe.right, safe.bottom)
             }
-            controls?.setPadding(safe.left, safe.top, safe.right, safe.bottom)
             insets
         }
         ViewCompat.requestApplyInsets(dataBinding.root)
     }
 
-    private fun getActivity(context: Context?): Activity? {
-        if (context == null) {
-            return null
-        } else if (context is ContextWrapper) {
-            return if (context is Activity) {
-                context
-            } else {
-                getActivity(context.baseContext)
-            }
+    private fun setSystemBarsFullscreen(fullscreen: Boolean) {
+        val window = requireActivity().window
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        val bars = WindowInsetsCompat.Type.systemBars()
+        if (fullscreen) {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(bars)
+        } else {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+            controller.show(bars)
         }
-        return null
+        ViewCompat.requestApplyInsets(dataBinding.root)
     }
 
     override fun onDestroyView() {
-        getActivity(context)?.let { appUtil.showSystemUI(it.window, dataBinding.root) }
+        if (previousOrientation != null) setSystemBarsFullscreen(false)
         videoPlayerViewModel.stop()
         dataBinding.videoView.player = null
         player?.release()
@@ -450,11 +452,13 @@ class VideoPlayerFragment : BaseFragment() {
         if (fullscreen) {
             if (previousOrientation == null) previousOrientation = host.requestedOrientation
             dataBinding.toolbar.visibility = View.GONE
+            setSystemBarsFullscreen(true)
             host.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         } else {
             val orientation = previousOrientation ?: return
             previousOrientation = null
             dataBinding.toolbar.visibility = View.VISIBLE
+            setSystemBarsFullscreen(false)
             host.requestedOrientation = orientation
         }
     }
