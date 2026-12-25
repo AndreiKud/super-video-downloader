@@ -38,6 +38,10 @@ class CustomViewPager2 @JvmOverloads constructor(
         swipeThreshold = threshold
     }
 
+    fun selectTab(index: Int) {
+        viewPager2.setCurrentItem(index, false)
+    }
+
     var currentItem: Int
         get() = viewPager2.currentItem
         set(value) {

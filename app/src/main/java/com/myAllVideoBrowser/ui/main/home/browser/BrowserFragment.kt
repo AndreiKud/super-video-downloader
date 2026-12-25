@@ -22,7 +22,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.ContextCompat.getSystemService
 import androidx.databinding.Observable
 import androidx.fragment.app.Fragment
-import androidx.lifecycle.LiveData
 import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.viewpager2.adapter.FragmentStateAdapter
@@ -48,7 +47,7 @@ import javax.inject.Inject
 
 
 interface BrowserServicesProvider : TabManagerProvider, PageTabProvider, HistoryProvider,
-    WorkerDetectorProvider, CurrentTabIndexProvider
+    WorkerDetectorProvider
 
 interface TabManagerProvider {
     fun getOpenTabEvent(): SingleLiveEvent<WebTab>
@@ -56,12 +55,11 @@ interface TabManagerProvider {
     fun getCloseTabEvent(): SingleLiveEvent<WebTab>
 
     fun getUpdateTabEvent(): SingleLiveEvent<WebTab>
-
-    fun getTabsListChangeEvent(): LiveData<List<WebTab>>
 }
 
 interface PageTabProvider {
-    fun getPageTab(position: Int): WebTab
+    fun getPageTab(id: String): WebTab?
+    fun isSelected(id: String): Boolean
 }
 
 interface HistoryProvider {
@@ -72,13 +70,9 @@ interface WorkerDetectorProvider {
     fun setWorkerDetector(detector: VideoDetectionTabViewModel, active: Boolean)
 }
 
-interface CurrentTabIndexProvider {
-    fun getCurrentTabIndex(): LiveData<Int>
-}
-
 const val HOME_TAB_INDEX = 0
 
-const val TAB_INDEX_KEY = "TAB_INDEX_KEY"
+const val TAB_ID_KEY = "TAB_ID_KEY"
 
 //@OpenForTesting
 class BrowserFragment : BaseFragment(), BrowserServicesProvider {
@@ -150,9 +144,9 @@ class BrowserFragment : BaseFragment(), BrowserServicesProvider {
     inner class TabsFragmentStateAdapter(private var webTabsRoutes: List<WebTab>) :
         FragmentStateAdapter(this) {
         fun setRoutes(newRoutes: List<WebTab>) {
+            val structureChanged = webTabsRoutes.map { it.id } != newRoutes.map { it.id }
             webTabsRoutes = newRoutes
-
-            notifyDataSetChanged()
+            if (structureChanged) notifyDataSetChanged()
         }
 
         override fun getItemCount(): Int = webTabsRoutes.size
@@ -171,7 +165,7 @@ class BrowserFragment : BaseFragment(), BrowserServicesProvider {
                 return createHomeTabFragment()
             }
 
-            return createTabFragment(position)
+            return createTabFragment(webTabsRoutes[position].id)
         }
     }
 
@@ -191,27 +185,14 @@ class BrowserFragment : BaseFragment(), BrowserServicesProvider {
         return browserViewModel.updateWebTabEvent
     }
 
-    override fun getTabsListChangeEvent(): LiveData<List<WebTab>> {
-        return browserViewModel.tabs
-    }
+    override fun getPageTab(id: String): WebTab? =
+        browserViewModel.tabs.value?.firstOrNull { it.id == id }
 
-    override fun getPageTab(position: Int): WebTab {
-        val list = browserViewModel.tabs.get() ?: listOf(WebTab.HOME_TAB)
-        if (position in list.indices) {
-            return list[position]
-        }
-        return WebTab("error", "error")
-    }
+    override fun isSelected(id: String): Boolean =
+        browserViewModel.tabs.value?.getOrNull(browserViewModel.currentTab.get())?.id == id
 
-    private fun createTabFragment(index: Int): Fragment {
-        val fragment = WebTabFragment.newInstance().apply {
-            val args = Bundle().apply {
-                putInt(TAB_INDEX_KEY, index)
-            }
-            arguments = args
-        }
-
-        return fragment
+    private fun createTabFragment(id: String) = WebTabFragment.newInstance().apply {
+        arguments = Bundle().apply { putString(TAB_ID_KEY, id) }
     }
 
     override fun onCreateView(
@@ -300,10 +281,6 @@ class BrowserFragment : BaseFragment(), BrowserServicesProvider {
         return this.historyModel
     }
 
-    override fun getCurrentTabIndex(): LiveData<Int> {
-        return browserViewModel.currentTab
-    }
-
     private val tabsListener = object : WebTabsListener {
         override fun onCloseTabClicked(webTab: WebTab) {
 
@@ -321,8 +298,8 @@ class BrowserFragment : BaseFragment(), BrowserServicesProvider {
 
     private fun handlePressWebTabEvent() {
         browserViewModel.selectWebTabEvent.observe(viewLifecycleOwner) { webTab ->
-            val index = browserViewModel.tabs.get()?.indexOf(webTab) ?: 0
-            browserViewModel.setCurrentTab(index.coerceAtLeast(0))
+            val index = browserViewModel.tabs.value.orEmpty().indexOfFirst { it.id == webTab.id }
+            if (index >= 0) browserViewModel.setCurrentTab(index)
         }
     }
 
@@ -331,8 +308,7 @@ class BrowserFragment : BaseFragment(), BrowserServicesProvider {
         browserViewModel.openPageEvent.observe(viewLifecycleOwner) { webTab ->
             val newList = browserViewModel.tabs.get()?.plus(webTab) ?: emptyList()
             browserViewModel.setTabs(newList)
-            val index = newList.indexOf(webTab)
-            browserViewModel.setCurrentTab(index.coerceAtLeast(0))
+            browserViewModel.setCurrentTab(newList.lastIndex)
         }
     }
 
@@ -340,32 +316,22 @@ class BrowserFragment : BaseFragment(), BrowserServicesProvider {
         browserViewModel.closePageEvent.observe(viewLifecycleOwner) { webTab ->
             val tabs =
                 browserViewModel.tabs.get()?.toMutableList() ?: mutableListOf(WebTab.HOME_TAB)
-            val tabToClose = tabs.find { it.id == webTab.id }
-            val index = tabs.indexOf(tabToClose)
-            if (index in tabs.indices && index != HOME_TAB_INDEX) {
-                tabs.removeAt(index)
-            }
-
-            if (browserViewModel.currentTab.get() == index) {
-                val newIndex = (index - 1).coerceAtLeast(0)
-                browserViewModel.setCurrentTab(newIndex)
-            }
-
+            val index = tabs.indexOfFirst { it.id == webTab.id }
+            if (index <= HOME_TAB_INDEX) return@observe
+            val selected = browserViewModel.currentTab.get()
+            tabs.removeAt(index)
             browserViewModel.setTabs(tabs)
+            if (index <= selected) browserViewModel.setCurrentTab(selected - 1)
         }
     }
 
     private fun handleUpdateWebTabEventEvent() {
         browserViewModel.updateWebTabEvent.observe(viewLifecycleOwner) { webTab ->
-            val tabs = browserViewModel.tabs.get()?.toMutableList()
-            val tabToUpdate = tabs?.find { it.id == webTab.id }
-            val updateIndex = tabs?.indexOf(tabToUpdate)
-
-            if (updateIndex != null && updateIndex in tabs.indices) {
-                tabs[updateIndex] = webTab
-            }
-
-            browserViewModel.setTabs(tabs ?: emptyList())
+            val tabs = browserViewModel.tabs.value?.toMutableList() ?: return@observe
+            val index = tabs.indexOfFirst { it.id == webTab.id }
+            if (index <= HOME_TAB_INDEX) return@observe
+            tabs[index] = webTab
+            browserViewModel.setTabs(tabs)
         }
     }
 

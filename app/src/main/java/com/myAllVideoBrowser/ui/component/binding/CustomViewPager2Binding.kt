@@ -11,12 +11,14 @@ import com.myAllVideoBrowser.ui.main.home.browser.webTab.WebTab
 object CustomViewPager2Binding {
 
     @OptIn(UnstableApi::class)
-    @BindingAdapter("app:items")
+    @BindingAdapter("app:items", "app:selectedTab")
     @JvmStatic
-    fun CustomViewPager2.setWebItems(currentItems: List<WebTab>?) {
-        with(adapter as BrowserFragment.TabsFragmentStateAdapter?) {
-            this?.setRoutes(currentItems ?: emptyList())
-        }
+    fun CustomViewPager2.setWebItems(currentItems: List<WebTab>?, selected: Int) {
+        val tabs = currentItems.orEmpty()
+        val pager = adapter as? BrowserFragment.TabsFragmentStateAdapter ?: return
+        // ViewPager2 clamps the target to the old item count if selection runs first.
+        pager.setRoutes(tabs)
+        if (selected in tabs.indices && currentItem != selected) selectTab(selected)
     }
 
     @BindingAdapter("app:offScreenPageLimit")

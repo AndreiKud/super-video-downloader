@@ -31,8 +31,7 @@ class WebTabViewModel @Inject constructor(
     val isTabInputFocused: LiveData<Boolean> = _isTabInputFocused
     val changeTabFocusEvent = SingleLiveEvent<Boolean>()
 
-    private val _thisTabIndex = MutableLiveData(-1)
-    val thisTabIndex: LiveData<Int> = _thisTabIndex
+    lateinit var tabId: String
 
     lateinit var tabPublishSubject: PublishSubject<String>
 
@@ -75,10 +74,6 @@ class WebTabViewModel @Inject constructor(
 
     fun setIsTabInputFocused(isFocus: Boolean) {
         _isTabInputFocused.value = isFocus
-    }
-
-    fun setThisTabIndex(index: Int) {
-        _thisTabIndex.value = index
     }
 
     fun setProgress(newProgress: Int) {

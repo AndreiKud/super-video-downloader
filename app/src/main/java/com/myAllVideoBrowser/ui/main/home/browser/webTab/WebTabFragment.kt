@@ -39,13 +39,11 @@ import com.myAllVideoBrowser.ui.component.widget.NestedWebView
 import com.myAllVideoBrowser.ui.main.home.browser.BaseWebTabFragment
 import com.myAllVideoBrowser.ui.main.home.browser.BrowserFragment
 import com.myAllVideoBrowser.ui.main.home.browser.BrowserListener
-import com.myAllVideoBrowser.ui.main.home.browser.CurrentTabIndexProvider
 import com.myAllVideoBrowser.ui.main.home.browser.CustomWebChromeClient
 import com.myAllVideoBrowser.ui.main.home.browser.CustomWebViewClient
-import com.myAllVideoBrowser.ui.main.home.browser.HOME_TAB_INDEX
 import com.myAllVideoBrowser.ui.main.home.browser.HistoryProvider
 import com.myAllVideoBrowser.ui.main.home.browser.PageTabProvider
-import com.myAllVideoBrowser.ui.main.home.browser.TAB_INDEX_KEY
+import com.myAllVideoBrowser.ui.main.home.browser.TAB_ID_KEY
 import com.myAllVideoBrowser.ui.main.home.browser.TabManagerProvider
 import com.myAllVideoBrowser.ui.main.home.browser.JsWebBridge
 import com.myAllVideoBrowser.ui.main.home.browser.WorkerDetectorProvider
@@ -103,8 +101,6 @@ class WebTabFragment : BaseWebTabFragment() {
 
     private lateinit var workerDetectorProvider: WorkerDetectorProvider
 
-    private lateinit var currentTabIndexProvider: CurrentTabIndexProvider
-
     private lateinit var tabViewModel: WebTabViewModel
 
     private lateinit var videoDetectionTabViewModel: VideoDetectionTabViewModel
@@ -124,13 +120,12 @@ class WebTabFragment : BaseWebTabFragment() {
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
     ): View {
-        val thisTabIndex = requireArguments().getInt(TAB_INDEX_KEY)
+        val tabId = requireArguments().getString(TAB_ID_KEY).orEmpty()
 
         tabManagerProvider = mainActivity.mainViewModel.browserServicesProvider!!
         pageTabProvider = mainActivity.mainViewModel.browserServicesProvider!!
         historyProvider = mainActivity.mainViewModel.browserServicesProvider!!
         workerDetectorProvider = mainActivity.mainViewModel.browserServicesProvider!!
-        currentTabIndexProvider = mainActivity.mainViewModel.browserServicesProvider!!
 
         tabViewModel = ViewModelProvider(this, viewModelFactory)[WebTabViewModel::class]
         videoDetectionTabViewModel =
@@ -140,9 +135,10 @@ class WebTabFragment : BaseWebTabFragment() {
 
         tabViewModel.openPageEvent = tabManagerProvider.getOpenTabEvent()
         tabViewModel.closePageEvent = tabManagerProvider.getCloseTabEvent()
-        tabViewModel.setThisTabIndex(thisTabIndex)
+        tabViewModel.tabId = tabId
 
-        webTab = pageTabProvider.getPageTab(thisTabIndex)
+        // A restored fragment can briefly outlive its tab. Never submit a placeholder as a search.
+        webTab = pageTabProvider.getPageTab(tabId) ?: WebTab("", null, id = tabId)
 
         AppLogger.d("onCreate Webview::::::::: ${webTab.getUrl()} $savedInstanceState")
         suggestionAdapter =
@@ -254,7 +250,6 @@ class WebTabFragment : BaseWebTabFragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        handleIndexChangeEvent()
         handleLoadPageEvent()
         handleChangeTabFocusEvent()
         handleOpenDetectedVideos()
@@ -275,7 +270,7 @@ class WebTabFragment : BaseWebTabFragment() {
         super.onResume()
         workerDetectorProvider.setWorkerDetector(videoDetectionTabViewModel, true)
         onWebViewResume()
-        openResultsIfReady()
+        dataBinding.root.post { if (isResumed) openResultsIfReady() }
 
         activity?.onBackPressedDispatcher?.addCallback(
             viewLifecycleOwner, backPressedCallback
@@ -292,7 +287,9 @@ class WebTabFragment : BaseWebTabFragment() {
     }
 
     private fun handleOpenDetectedVideos() {
-        videoDetectionTabViewModel.autoOpenReady.observe(viewLifecycleOwner) { openResultsIfReady() }
+        videoDetectionTabViewModel.autoOpenReady.observe(viewLifecycleOwner) { ready ->
+            if (ready) openResultsIfReady()
+        }
         videoDetectionTabViewModel.showDetectedVideosEvent.observe(viewLifecycleOwner) {
             navigateToDownloads()
         }
@@ -301,7 +298,7 @@ class WebTabFragment : BaseWebTabFragment() {
     private fun openResultsIfReady() {
         if (videoDetectionTabViewModel.autoOpenReady.value != true || !isResumed || !isVisible ||
             mainActivity.mainViewModel.currentItem.get() != 0 ||
-            currentTabIndexProvider.getCurrentTabIndex().get() != requireArguments().getInt(TAB_INDEX_KEY) ||
+            !pageTabProvider.isSelected(webTab.id) ||
             dataBinding.customView.visibility == View.VISIBLE || mainActivity.isMenuVisible
         ) return
         navigateToDownloads()
@@ -545,17 +542,6 @@ class WebTabFragment : BaseWebTabFragment() {
         }
     }
 
-    private fun handleIndexChangeEvent() {
-        tabManagerProvider.getTabsListChangeEvent()
-            .observe(viewLifecycleOwner) { tabs ->
-                val webTab = tabs?.find { it.id == webTab.id }
-                val index = tabs?.indexOf(webTab)
-                if (index != null && index in tabs.indices) {
-                    tabViewModel.setThisTabIndex(index)
-                }
-            }
-    }
-
     private fun onWebViewPause() {
         webTab.getWebView()?.onPause()
     }
@@ -643,10 +629,7 @@ class WebTabFragment : BaseWebTabFragment() {
             return
         }
         val isBrowserRoute = mainActivity.mainViewModel.currentItem.get() == 0
-        val isCurrentTabSelected =
-            currentTabIndexProvider.getCurrentTabIndex().get() == requireArguments().getInt(
-                TAB_INDEX_KEY
-            )
+        val isCurrentTabSelected = pageTabProvider.isSelected(webTab.id)
         val isStateResumed = viewLifecycleOwner.lifecycle.currentState == Lifecycle.State.RESUMED
 
         if (isStateResumed && isBrowserRoute && isCurrentTabSelected && isVisible) {
@@ -665,13 +648,8 @@ class WebTabFragment : BaseWebTabFragment() {
 
     private fun addChangeRouteCallBack() {
         mainActivity.mainViewModel.currentItem.observe(viewLifecycleOwner) { indexRoute ->
-            val currentTabIndexSelected = currentTabIndexProvider.getCurrentTabIndex().get()
-            val isCurrentTabSelected =
-                currentTabIndexSelected == requireArguments().getInt(TAB_INDEX_KEY)
-            val isBrowserRoute = indexRoute == 0
-            val isNotHomeTabSelected = currentTabIndexSelected != HOME_TAB_INDEX
-            val isVisible = this@WebTabFragment.isVisible
-            if (isBrowserRoute && isNotHomeTabSelected && isCurrentTabSelected && isVisible) {
+            if (indexRoute == 0 && pageTabProvider.isSelected(webTab.id) && isVisible) {
+                openResultsIfReady()
                 activity?.onBackPressedDispatcher?.addCallback(
                     viewLifecycleOwner, backPressedCallback
                 )

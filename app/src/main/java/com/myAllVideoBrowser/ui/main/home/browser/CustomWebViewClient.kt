@@ -963,7 +963,7 @@ class CustomWebViewClient(
     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
         super.onPageStarted(view, url, favicon)
 
-        val pageTab = pageTabProvider.getPageTab(tabViewModel.thisTabIndex.get())
+        val pageTab = pageTabProvider.getPageTab(tabViewModel.tabId) ?: return
         val headers = pageTab.getHeaders() ?: emptyMap()
         val favi = pageTab.getFavicon() ?: view.favicon ?: favicon
 
@@ -1035,11 +1035,8 @@ class CustomWebViewClient(
         AppLogger.w("onRenderProcessGone called. view: $view, didCrash: $didCrash")
 
         try {
-            val pageTab = pageTabProvider.getPageTab(tabViewModel.thisTabIndex.get())
-            val webView = pageTab.getWebView()
-            if (view == webView) {
-                pageTab.setWebView(null)
-            }
+            val pageTab = pageTabProvider.getPageTab(tabViewModel.tabId)
+            if (pageTab?.getWebView() === view) pageTab?.setWebView(null)
         } catch (e: Throwable) {
             AppLogger.e("Error identifying webTab in onRenderProcessGone: ${e.message}")
         }

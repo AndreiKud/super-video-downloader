@@ -146,16 +146,15 @@ class VideoDetectionTabViewModel @Inject constructor(
         }
         if (checking.value != busy) checking.value = busy
         if (icon.value != next) icon.value = next
-        if (busy) {
-            openJob?.cancel()
-            openJob = null
-            if (_autoOpenReady.value == true) _autoOpenReady.value = false
-        } else if (!opened && openJob == null && !_detectedVideosList.value.isNullOrEmpty() &&
+        if (!opened && openJob == null && !_detectedVideosList.value.isNullOrEmpty() &&
             settingsModel.autoOpenResults.value == true
         ) {
-            // Let related requests settle without waiting for unrelated background probes.
+            // A busy page can keep fetching segments indefinitely. Late matches update the list in place.
             openJob = viewModelScope.launch {
                 delay(300)
+                withTimeoutOrNull(1_200) {
+                    while (checking.value == true) delay(100)
+                }
                 _autoOpenReady.value = true
             }
         }
