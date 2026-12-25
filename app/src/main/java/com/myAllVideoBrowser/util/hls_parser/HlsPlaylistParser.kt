@@ -104,6 +104,7 @@ object HlsPlaylistParser {
         abstract val title: String?
         abstract val discontinuity: Boolean
         abstract val initializationSegment: InitializationSegment?
+        abstract val byteRange: ByteRange?
     }
 
     data class UrlMediaSegment(
@@ -112,7 +113,7 @@ object HlsPlaylistParser {
         override val title: String?,
         override val discontinuity: Boolean,
         override val initializationSegment: InitializationSegment?,
-        val byteRange: ByteRange?,
+        override val byteRange: ByteRange?,
         val parts: List<PartialSegment>,
         val encryptionKey: HlsEncryptionKey? = null
     ) : MediaSegment()
@@ -127,7 +128,13 @@ object HlsPlaylistParser {
 
     data class ByteRange(
         val length: Long, val offset: Long? = null
-    )
+    ) {
+        fun bytes(): LongRange {
+            val start = offset ?: 0L
+            require(start >= 0 && length > 0 && start <= Long.MAX_VALUE - length)
+            return start until start + length
+        }
+    }
 
     enum class PlaylistType { VOD, EVENT, LIVE }
     enum class RenditionType { AUDIO, VIDEO, SUBTITLES, CLOSED_CAPTIONS }
@@ -370,14 +377,22 @@ object HlsPlaylistParser {
 
                 !line.startsWith("#") -> {
                     if (currentSegmentDuration != null) {
+                        val address = resolveUrl(baseUri, line)
+                        val range = currentByteRange?.let { range ->
+                            if (range.offset != null) range else {
+                                val previous = segments.lastOrNull()?.takeIf { it.url == address }?.byteRange
+                                    ?: throw IOException("Missing offset for first HLS byte range")
+                                range.copy(offset = previous.bytes().last + 1)
+                            }
+                        }
                         segments.add(
                             UrlMediaSegment(
-                                url = resolveUrl(baseUri, line),
+                                url = address,
                                 duration = currentSegmentDuration,
                                 title = currentSegmentTitle,
                                 discontinuity = discontinuity,
                                 initializationSegment = currentInitSegment,
-                                byteRange = currentByteRange,
+                                byteRange = range,
                                 parts = currentParts,
                                 encryptionKey = currentKey
                             )
@@ -385,8 +400,7 @@ object HlsPlaylistParser {
                         // Reset for next segment
                         currentSegmentDuration = null
                         currentSegmentTitle = null
-                        currentByteRange =
-                            if (currentByteRange?.offset != null) null else currentByteRange
+                        currentByteRange = null
                         discontinuity = false
                         currentParts = mutableListOf()
                     }

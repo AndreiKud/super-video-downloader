@@ -76,10 +76,10 @@ class HlsDownloader(
                 val initSegment =
                     (videoSegments.first() as HlsPlaylistParser.UrlMediaSegment).initializationSegment!!
                 val initFile = downloadDir.resolve("init_video.mp4")
-                if (!initFile.exists() || initFile.length() == 0L) {
+                if (!SegmentDownloader.isComplete(initFile, initSegment.byteRange)) {
                     AppLogger.d("HLS (fMP4): Downloading video init segment from ${initSegment.url}")
                     val downloadedBytes =
-                        segmentDownloader.download(initSegment.url, initFile, "HLS-Init", 0)
+                        segmentDownloader.download(initSegment.url, initFile, "HLS-Init", 0, initSegment.byteRange)
                     hlsTotalBytesDownloaded.addAndGet(downloadedBytes)
                 }
             }
@@ -87,10 +87,10 @@ class HlsDownloader(
                 val initSegment =
                     (audioSegments.first() as HlsPlaylistParser.UrlMediaSegment).initializationSegment!!
                 val initFile = downloadDir.resolve("init_audio.mp4")
-                if (!initFile.exists() || initFile.length() == 0L) {
+                if (!SegmentDownloader.isComplete(initFile, initSegment.byteRange)) {
                     AppLogger.d("HLS (fMP4): Downloading audio init segment from ${initSegment.url}")
                     val downloadedBytes =
-                        segmentDownloader.download(initSegment.url, initFile, "HLS-Init", 1)
+                        segmentDownloader.download(initSegment.url, initFile, "HLS-Init", 1, initSegment.byteRange)
                     hlsTotalBytesDownloaded.addAndGet(downloadedBytes)
                 }
             }
@@ -113,18 +113,18 @@ class HlsDownloader(
 
             // 2. Handle Resuming: Calculate initial progress from already downloaded files
             val alreadyDownloadedVideoIndices = mutableSetOf<Int>()
-            videoSegments?.forEachIndexed { index, _ ->
+            videoSegments?.forEachIndexed { index, segment ->
                 val segmentFile = downloadDir.resolve("segment_${"%05d".format(index)}.$videoExt")
-                if (segmentFile.exists() && segmentFile.length() > 0) {
+                if (SegmentDownloader.isComplete(segmentFile, segment.byteRange)) {
                     alreadyDownloadedVideoIndices.add(index)
                 }
             }
 
             val alreadyDownloadedAudioIndices = mutableSetOf<Int>()
-            audioSegments?.forEachIndexed { index, _ ->
+            audioSegments?.forEachIndexed { index, segment ->
                 val segmentFile =
                     downloadDir.resolve("audio_segment_${"%05d".format(index)}.$audioExt")
-                if (segmentFile.exists() && segmentFile.length() > 0) {
+                if (SegmentDownloader.isComplete(segmentFile, segment.byteRange)) {
                     alreadyDownloadedAudioIndices.add(index)
                 }
             }
@@ -168,7 +168,7 @@ class HlsDownloader(
                             val outputFile =
                                 downloadDir.resolve("segment_${"%05d".format(i)}.$videoExt")
                             val downloadedBytes =
-                                segmentDownloader.download(segment.url, outputFile, "HLS", i)
+                                segmentDownloader.download(segment.url, outputFile, "HLS", i, segment.byteRange)
                             val completed = hlsSegmentsCompleted.incrementAndGet()
                             val totalDownloaded = hlsTotalBytesDownloaded.addAndGet(downloadedBytes)
 
@@ -198,7 +198,7 @@ class HlsDownloader(
                             val outputFile =
                                 downloadDir.resolve("audio_segment_${"%05d".format(i)}.$audioExt")
                             val downloadedBytes =
-                                segmentDownloader.download(segment.url, outputFile, "HLS-Audio", i)
+                                segmentDownloader.download(segment.url, outputFile, "HLS-Audio", i, segment.byteRange)
                             val completed = hlsSegmentsCompleted.incrementAndGet()
                             val totalDownloaded = hlsTotalBytesDownloaded.addAndGet(downloadedBytes)
 

@@ -1,6 +1,9 @@
 package com.myAllVideoBrowser.util.downloaders.super_x_downloader
 
 import com.myAllVideoBrowser.util.AppLogger
+import com.myAllVideoBrowser.util.downloaders.mediaRange
+import com.myAllVideoBrowser.util.downloaders.requireMedia
+import com.myAllVideoBrowser.util.hls_parser.HlsPlaylistParser.ByteRange
 import com.myAllVideoBrowser.util.downloaders.super_x_downloader.control.FileBasedDownloadController
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -23,6 +26,11 @@ class SegmentDownloader(
 
     companion object {
         private const val RETRY_COUNT = 3
+
+        fun isComplete(file: File, range: ByteRange?): Boolean {
+            val size = file.length()
+            return size > 0 && (range == null || size == range.length)
+        }
     }
 
     /**
@@ -41,13 +49,17 @@ class SegmentDownloader(
         segmentUrl: String,
         outputFile: File,
         logPrefix: String,
-        segmentIdentifier: Any
+        segmentIdentifier: Any,
+        byteRange: ByteRange? = null
     ): Long {
-        if (outputFile.exists() && outputFile.length() > 0) {
+        val range = byteRange?.bytes()
+        if (isComplete(outputFile, byteRange)) {
             AppLogger.d("$logPrefix: Segment $segmentIdentifier already exists. Skipping.")
             return outputFile.length()
         }
 
+        // An interrupted download must not look complete when resuming.
+        val temp = File(outputFile.parentFile, outputFile.name + ".part")
         var lastException: Throwable? = null
         for (attempt in 1..RETRY_COUNT) {
             // Check for interruption before every attempt
@@ -57,19 +69,18 @@ class SegmentDownloader(
 
             try {
                 AppLogger.d("$logPrefix: Downloading segment $segmentIdentifier from $segmentUrl (Attempt $attempt/$RETRY_COUNT)")
-                val request = Request.Builder().url(segmentUrl).headers(headers.toHeaders()).build()
-
+                val request = Request.Builder().url(segmentUrl).headers(headers.toHeaders())
+                    .mediaRange(range).build()
                 client.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        throw IOException("Failed to download segment $segmentIdentifier. HTTP ${response.code}")
+                    response.requireMedia(range)
+                    val expected = byteRange?.length ?: response.body.contentLength()
+                    val bytesCopied = temp.outputStream().use { output ->
+                        response.body.byteStream().copyTo(output)
                     }
-
-                    var bytesCopied = 0L
-                    response.body.byteStream().use { input ->
-                        outputFile.outputStream().use { output ->
-                            bytesCopied = input.copyTo(output)
-                        }
+                    if (bytesCopied == 0L || (expected >= 0 && bytesCopied != expected)) {
+                        throw IOException("Incomplete segment $segmentIdentifier")
                     }
+                    if (!temp.renameTo(outputFile)) throw IOException("Cannot save segment $segmentIdentifier")
                     AppLogger.d("$logPrefix: Segment $segmentIdentifier downloaded successfully.")
                     onProgress?.invoke(bytesCopied)
                     return bytesCopied // Success, return the size
@@ -92,12 +103,13 @@ class SegmentDownloader(
 
                 lastException = e
                 AppLogger.w("$logPrefix: Failed to download segment $segmentIdentifier on attempt $attempt: ${e.message}")
-                if (outputFile.exists()) outputFile.delete() // Clean up failed partial download
 
                 // Don't wait on the last attempt
                 if (attempt < RETRY_COUNT) {
                     delay(1000L * attempt)
                 }
+            } finally {
+                temp.delete()
             }
         }
         throw IOException(

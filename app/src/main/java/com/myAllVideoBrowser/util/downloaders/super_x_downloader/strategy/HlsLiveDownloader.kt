@@ -64,7 +64,7 @@ class HlsLiveDownloader(
             try {
                 if (!mergeOnly) {
                     var targetDuration = 10.0 // Default HLS target duration
-                    val downloadedSegmentUrls = mutableSetOf<String>()
+                    val downloadedSegments = mutableSetOf<Pair<String, HlsPlaylistParser.ByteRange?>>()
                     val segmentDownloader =
                         SegmentDownloader(httpClient, headers, controller, progressCallback)
 
@@ -87,15 +87,13 @@ class HlsLiveDownloader(
                                 emptyList()
                             } else {
                                 currentVideoPlaylist?.segments?.filter {
-                                    downloadedSegmentUrls.add(
-                                        it.url
-                                    )
+                                    downloadedSegments.add(it.url to it.byteRange)
                                 }
                                     ?: emptyList()
                             }
 
                         val newAudioSegments =
-                            currentAudioPlaylist?.segments?.filter { downloadedSegmentUrls.add(it.url) }
+                            currentAudioPlaylist?.segments?.filter { downloadedSegments.add(it.url to it.byteRange) }
                                 ?: emptyList()
 
                         if (newVideoSegments.isNotEmpty() || newAudioSegments.isNotEmpty()) {
@@ -295,29 +293,29 @@ class HlsLiveDownloader(
             val initSegment =
                 (videoSegments.first() as HlsPlaylistParser.UrlMediaSegment).initializationSegment!!
             val initFile = downloadDir.resolve("init_video.mp4")
-            if (!initFile.exists() || initFile.length() == 0L) {
-                segmentDownloader.download(initSegment.url, initFile, "HLS-Init", 0)
+            if (!SegmentDownloader.isComplete(initFile, initSegment.byteRange)) {
+                segmentDownloader.download(initSegment.url, initFile, "HLS-Init", 0, initSegment.byteRange)
             }
         }
         if (isAudioFmp4 && audioSegments.isNotEmpty()) {
             val initSegment =
                 (audioSegments.first() as HlsPlaylistParser.UrlMediaSegment).initializationSegment!!
             val initFile = downloadDir.resolve("init_audio.mp4")
-            if (!initFile.exists() || initFile.length() == 0L) {
-                segmentDownloader.download(initSegment.url, initFile, "HLS-Init", 1)
+            if (!SegmentDownloader.isComplete(initFile, initSegment.byteRange)) {
+                segmentDownloader.download(initSegment.url, initFile, "HLS-Init", 1, initSegment.byteRange)
             }
         }
 
         videoSegments.forEachIndexed { i, segment ->
             val index = videoStartIndex + i
             val outputFile = downloadDir.resolve("segment_${"%05d".format(index)}.$videoExt")
-            segmentDownloader.download(segment.url, outputFile, "HLS-Live-Video", index)
+            segmentDownloader.download(segment.url, outputFile, "HLS-Live-Video", index, segment.byteRange)
         }
 
         audioSegments.forEachIndexed { i, segment ->
             val index = audioStartIndex + i
             val outputFile = downloadDir.resolve("audio_segment_${"%05d".format(index)}.$audioExt")
-            segmentDownloader.download(segment.url, outputFile, "HLS-Live-Audio", index)
+            segmentDownloader.download(segment.url, outputFile, "HLS-Live-Audio", index, segment.byteRange)
         }
     }
 
