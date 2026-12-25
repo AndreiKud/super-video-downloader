@@ -29,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -57,7 +58,10 @@ class VideoDetectionTabViewModel @Inject constructor(
     var webTabModel: WebTabViewModel? = null
     lateinit var settingsModel: SettingsViewModel
     val showDetectedVideosEvent = SingleLiveEvent<Void?>()
-    val videoPushedEvent = SingleLiveEvent<Void?>()
+    private val _autoOpenReady = MutableLiveData(false)
+    val autoOpenReady: LiveData<Boolean> = _autoOpenReady
+    private var opened = false
+    private var openJob: Job? = null
     private val _detectedVideosList = MutableLiveData(emptySet<VideoInfo>())
     val detectedVideosList: LiveData<Set<VideoInfo>> = _detectedVideosList
     private val icon = MutableLiveData(R.drawable.refresh_24px)
@@ -92,8 +96,16 @@ class VideoDetectionTabViewModel @Inject constructor(
     override fun start() = updateButton()
     override fun stop() = cancelAllCheckJobs()
 
+    fun markResultsOpened() {
+        opened = true
+        openJob?.cancel()
+        openJob = null
+        _autoOpenReady.value = false
+    }
+
     fun cancelAllCheckJobs() {
         generation++
+        markResultsOpened()
         val pending = checks.values.toList()
         checks.clear()
         resolved.clear()
@@ -134,6 +146,19 @@ class VideoDetectionTabViewModel @Inject constructor(
         }
         if (checking.value != busy) checking.value = busy
         if (icon.value != next) icon.value = next
+        if (busy) {
+            openJob?.cancel()
+            openJob = null
+            if (_autoOpenReady.value == true) _autoOpenReady.value = false
+        } else if (!opened && openJob == null && !_detectedVideosList.value.isNullOrEmpty() &&
+            settingsModel.autoOpenResults.value == true
+        ) {
+            // Let related requests settle without waiting for unrelated background probes.
+            openJob = viewModelScope.launch {
+                delay(300)
+                _autoOpenReady.value = true
+            }
+        }
     }
 
     // Only the main dispatcher mutates jobs, results and the associated button state.
@@ -182,6 +207,7 @@ class VideoDetectionTabViewModel @Inject constructor(
 
     fun onReloadPage(url: String, userAgent: String) {
         cancelAllCheckJobs()
+        opened = false
         pageUrl = url
         _detectedVideosList.value = emptySet()
         _selectedFormats.value = emptyMap()
@@ -361,6 +387,8 @@ class VideoDetectionTabViewModel @Inject constructor(
                 acodec = format.acodec ?: match.acodec.knownValue(),
                 bitrate = format.bitrate?.takeIf { it > 0 } ?: match.bitrate,
                 tbr = format.tbr.takeIf { it > 0 } ?: match.tbr,
+                fileSize = format.fileSize.takeIf { it > 0 } ?: match.fileSize,
+                fileSizeApproximate = format.fileSizeApproximate.takeIf { it > 0 } ?: match.fileSizeApproximate,
                 fps = format.fps.takeIf { it > 0 } ?: match.fps
             )
         }
@@ -384,13 +412,29 @@ class VideoDetectionTabViewModel @Inject constructor(
             val upgrade = incoming.size > oldFormats.size || previous.originalUrl in children
             val betterMetadata = (info.duration > 0 && previous.duration == 0L) ||
                 (info.isLive && !previous.isLive)
-            val merged = if (upgrade) enrichFormats(incoming, oldFormats)
-                else enrichFormats(oldFormats, incoming)
+            // A manifest can arrive after several of its individual renditions.
+            val replaced = if (upgrade) videos.filter { old ->
+                val single = old.formats.allFormats().singleOrNull() ?: return@filter false
+                old.id != previous.id && manualSelection(old.id) == null &&
+                    (single.streamUrl() in urls || old.originalUrl in children)
+            } else emptyList()
+            val merged = if (upgrade) {
+                videos.removeAll(replaced.toSet())
+                enrichFormats(incoming, oldFormats + replaced.flatMap { it.formats.allFormats() })
+            } else {
+                enrichFormats(oldFormats, incoming)
+            }
             if (!upgrade && !betterMetadata && merged == oldFormats) return true
-            // A format ID belongs to one downloader. Keep an open selection usable.
-            if (upgrade && previous.id in _selectedFormats.value.orEmpty()) {
+            val selected = manualSelection(previous.id)
+            val chosen = oldFormats.firstOrNull { it.id == selected }?.streamUrl()
+            val replacement = chosen?.let { url -> merged.singleOrNull { it.streamUrl() == url } }
+            // Keep a manually chosen stream when the extractor cannot map it unambiguously.
+            if (upgrade && selected != null && replacement == null) {
                 videos.add(info.copy(formats = VideFormatEntityList(merged)))
             } else {
+                if (upgrade && replacement != null) {
+                    selectFormat(previous.id, replacement.id, manual = true)
+                }
                 val candidate = if (upgrade) info else previous
                 videos[videos.indexOf(previous)] = candidate.copy(
                     id = previous.id, timestamp = previous.timestamp, title = previous.title,
@@ -405,7 +449,6 @@ class VideoDetectionTabViewModel @Inject constructor(
         }
         _detectedVideosList.value = videos.takeLast(MAX_DETECTED_COUNT).toSet()
         updateButton()
-        if (previous == null) videoPushedEvent.call()
         return true
     }
 }

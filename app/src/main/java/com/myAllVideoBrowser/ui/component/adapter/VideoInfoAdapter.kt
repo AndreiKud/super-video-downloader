@@ -17,12 +17,27 @@ import com.myAllVideoBrowser.util.AppUtil
 import com.myAllVideoBrowser.util.get
 
 class VideoInfoAdapter(
-    private var videoInfoList: List<VideoInfo>,
+    videoInfoList: List<VideoInfo>,
     private val model: VideoDetectionTabViewModel,
     private val downloadVideoListener: DownloadTabListener,
     private val appUtil: AppUtil
 ) :
     RecyclerView.Adapter<VideoInfoAdapter.VideoInfoViewHolder>() {
+
+    private var videoInfoList = videoInfoList.bySize()
+
+    private fun List<VideoInfo>.bySize() = sortedByDescending { video ->
+        video.formats.allFormats().maxOfOrNull { format ->
+            val duration = format.duration?.takeIf { it > 0 } ?: video.duration
+            val bps = format.bitrate?.takeIf { it > 0 } ?: (format.tbr * 1000L)
+            when {
+                format.fileSize > 0 -> format.fileSize
+                format.fileSizeApproximate > 0 -> format.fileSizeApproximate
+                duration > 0 && bps > 0 -> (bps * (duration / 8000.0)).toLong()
+                else -> 0L
+            }
+        } ?: 0L
+    }
 
     class VideoInfoViewHolder(
         val binding: ItemVideoInfoBinding,
@@ -159,7 +174,7 @@ class VideoInfoAdapter(
     override fun getItemCount(): Int = videoInfoList.size
 
     fun setData(localVideos: List<VideoInfo>) {
-        val newList = localVideos.reversed()
+        val newList = localVideos.bySize()
         val oldList = this.videoInfoList
         val diffCallback = object : DiffUtil.Callback() {
             override fun getOldListSize(): Int = oldList.size

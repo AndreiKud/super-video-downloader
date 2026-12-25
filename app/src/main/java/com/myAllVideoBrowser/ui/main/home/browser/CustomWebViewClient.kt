@@ -823,7 +823,6 @@ class CustomWebViewClient(
     private val proxyController: CustomProxyController,
     private val adBlockEngine: AdBlockEngine
 ) : WebViewClient() {
-    var videoAlert: MaterialAlertDialogBuilder? = null
     private var lastSavedHistoryUrl: String = ""
     private var lastSavedTitleHistory: String = ""
     private var approvedUrl: String? = null
@@ -964,7 +963,6 @@ class CustomWebViewClient(
     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
         super.onPageStarted(view, url, favicon)
 
-        videoAlert = null
         val pageTab = pageTabProvider.getPageTab(tabViewModel.thisTabIndex.get())
         val headers = pageTab.getHeaders() ?: emptyMap()
         val favi = pageTab.getFavicon() ?: view.favicon ?: favicon

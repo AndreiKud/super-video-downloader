@@ -93,7 +93,7 @@
     <string name="add_http_proxy">Dodaj serwer proxy http</string>
     <string name="loading_image_view">Ładowanie widoku obrazu</string>
     <string name="download_started">Pobieranie wideo rozpoczęło się pomyślnie!!!</string>
-    <string name="show_video_found_alert">Pokaż okno dialogowe pobierania wideo</string>
+    <string name="auto_open_results">Automatycznie otwieraj listę znalezionych filmów</string>
     <string name="show_action_button">Pokaż przycisk pobierania wideo</string>
     <string name="browser_s_icon">Ikona przeglądarki</string>
     <string name="stop_and_save">Zatrzymaj i zapisz</string>
@@ -201,7 +201,7 @@
     <!-- Settings Explanations -->
     <string name="setting_explanation_ask_redirection">Wyświetla okno potwierdzenia przed zezwoleniem na przekierowanie do innej domeny.</string>
     <string name="setting_explanation_interrupt_intercepted">Zatrzymuje ładowanie lub odtwarzanie strumieni multimedialnych bezpośrednio na stronie po ich wykryciu do pobrania.</string>
-    <string name="setting_explanation_show_video_alert">Wyświetla automatyczne okno dialogowe powiadomienia po wykryciu pobieralnego wideo na stronie.</string>
+    <string name="setting_explanation_auto_open_results">Po zakończeniu wyszukiwania wyniki pojawią się raz na każdej stronie. Aby otworzyć je ponownie, użyj przycisku pobierania.</string>
     <string name="setting_explanation_show_action_button">Pokazuje pływający przycisk pobierania na ekranie przeglądarki po znalezieniu pobieralnych mediów.</string>
     <string name="setting_explanation_find_videos_by_url">Skanuje bezpośrednio adresy URL stron internetowych w celu wyszukania osadzonych filmów i linków multimedialnych.</string>
     <string name="setting_explanation_check_every_mp4">Monitoruje wszystkie żądania sieciowe wysyłane przez strony w celu wykrycia plików wideo MP4 do pobrania.</string>

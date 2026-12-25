@@ -10,7 +10,7 @@
     <string name="title_video">Video</string>
     <string name="video_share_message">Anda tidak memiliki aplikasi pemutar video yang terpasang di perangkat Anda</string>
     <string name="settings">Pengaturan</string>
-    <string name="show_video_found_alert">Tampilkan Dialog Pengunduhan Video</string>
+    <string name="auto_open_results">Buka otomatis video yang ditemukan</string>
     <string name="open_download_dialog_or_restart">Buka dialog unduhan atau mulai ulang pemeriksaan video</string>
     <string name="video_empty_message">Anda belum mengunduh video apapun.</string>
     <string name="get_started_guide">Hai; -) Untuk mendeteksi video, buka video di peramban, klik putar dan tunggu hingga terdeteksi (dapat membutuhkan waktu 5-50 detik) \n 1. Anda dapat mengubah ambang batas pendeteksian iklan di pengaturan \n 2. Beberapa video yang diunduh rusak dalam mode multi thread, gunakan Satu thread untuk mengunduh dalam situasi seperti itu \n\n Untuk Mengunduh Video: \n \n 1. Tekan tombol, pada dialog pilihan resolusi, jika tersedia, dan tekan tombol berwarna \n \n 2, 3. Tekan Putar pada pemutar video di halaman dengan video, setelah itu video seharusnya terdeteksi. \n \n Jika tidak, coba tekan muat ulang video di halaman video atau coba muat ulang halaman dan ulangi. \n Jika tidak, kirim email ke saya.\n \n \n Setelah mengunduh video yang tersedia di aplikasi. \n</string>
@@ -203,7 +203,7 @@
     <!-- Settings Explanations -->
     <string name="setting_explanation_ask_redirection">Meminta dialog konfirmasi sebelum mengizinkan halaman web mengalihkan Anda ke domain lain.</string>
     <string name="setting_explanation_interrupt_intercepted">Menghentikan peramban memuat atau memutar aliran media langsung di halaman web setelah terdeteksi untuk diunduh.</string>
-    <string name="setting_explanation_show_video_alert">Menampilkan dialog peringatan pop-up otomatis setiap kali video yang dapat diunduh terdeteksi di halaman web.</string>
+    <string name="setting_explanation_auto_open_results">Hasil muncul sekali per halaman setelah pencarian selesai. Gunakan tombol unduh untuk membukanya lagi.</string>
     <string name="setting_explanation_show_action_button">Menampilkan tombol unduh mengambang di layar peramban saat media yang dapat diunduh ditemukan.</string>
     <string name="setting_explanation_find_videos_by_url">Memindai URL halaman web secara langsung untuk menemukan video tersemat dan tautan media.</string>
     <string name="setting_explanation_check_every_mp4">Memantau semua permintaan jaringan yang dikirim oleh halaman web untuk mendeteksi berkas video MP4 yang dapat diunduh.</string>

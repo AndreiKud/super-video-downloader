@@ -21,7 +21,7 @@ class SharedPrefHelper @Inject constructor(
         private const val IS_CHECK_EVERY_REQUEST = "IS_CHECK_EVERY_REQUEST"
         private const val IS_PROXY_TURN_ON = "IS_PROXY_TURN_ON"
         private const val IS_FIRST_START = "IS_FIRST_START"
-        private const val IS_SHOW_VIDEO_ALERT = "IS_SHOW_VIDEO_ALERT"
+        private const val AUTO_OPEN_RESULTS = "AUTO_OPEN_RESULTS"
         private const val IS_SHOW_VIDEO_ACTION_BUTTON = "IS_SHOW_VIDEO_ACTION_BUTTON"
         private const val IS_EXTERNAL_USE = "IS_EXTERNAL_USE"
         private const val IS_APP_DIR_USE = "IS_APP_DIR_USE"
@@ -115,13 +115,13 @@ class SharedPrefHelper @Inject constructor(
         }
     }
 
-    fun isShowVideoAlert(): Boolean {
-        return sharedPreferences.getBoolean(IS_SHOW_VIDEO_ALERT, true)
+    fun autoOpenResults(): Boolean {
+        return sharedPreferences.getBoolean(AUTO_OPEN_RESULTS, true)
     }
 
-    fun setIsShowVideoAlert(isShow: Boolean) {
+    fun setAutoOpenResults(isShow: Boolean) {
         sharedPreferences.edit {
-            putBoolean(IS_SHOW_VIDEO_ALERT, isShow)
+            putBoolean(AUTO_OPEN_RESULTS, isShow)
         }
     }
 

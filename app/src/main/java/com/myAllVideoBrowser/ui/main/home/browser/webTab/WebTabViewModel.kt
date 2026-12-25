@@ -34,9 +34,6 @@ class WebTabViewModel @Inject constructor(
     private val _thisTabIndex = MutableLiveData(-1)
     val thisTabIndex: LiveData<Int> = _thisTabIndex
 
-    private val _isDownloadDialogShown = MutableLiveData(false)
-    val isDownloadDialogShown: LiveData<Boolean> = _isDownloadDialogShown
-
     lateinit var tabPublishSubject: PublishSubject<String>
 
     private val _listTabSuggestions = MutableLiveData(listOf<HistoryItem>())
@@ -74,10 +71,6 @@ class WebTabViewModel @Inject constructor(
 
     fun setIsShowProgress(isShow: Boolean) {
         _isShowProgress.value = isShow
-    }
-
-    fun setIsDownloadDialogShown(isShown: Boolean) {
-        _isDownloadDialogShown.value = isShown
     }
 
     fun setIsTabInputFocused(isFocus: Boolean) {

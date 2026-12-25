@@ -404,10 +404,10 @@ class SettingsFragment : BaseFragment() {
                 R.string.setting_explanation_interrupt_intercepted
             )
         }
-        dataBinding.btnHelpShowVideoAlert.setOnClickListener {
+        dataBinding.btnHelpAutoOpenResults.setOnClickListener {
             showExplanationDialog(
-                R.string.show_video_found_alert,
-                R.string.setting_explanation_show_video_alert
+                R.string.auto_open_results,
+                R.string.setting_explanation_auto_open_results
             )
         }
         dataBinding.btnHelpShowActionButton.setOnClickListener {

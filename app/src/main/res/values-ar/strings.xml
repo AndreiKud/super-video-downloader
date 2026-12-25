@@ -63,7 +63,7 @@
     <string name="player_resolution">دقة الفيديو كما في المشغل</string>
     <string name="video_menu_open_with">فتح باستخدام…</string>
     <string name="video_found">تم العثور على فيديو</string>
-    <string name="show_video_found_alert">إظهار نافذة تنزيل الفيديو</string>
+    <string name="auto_open_results">فتح مقاطع الفيديو المكتشفة تلقائيًا</string>
     <string name="dontshow">عدم الإظهار مجدداً</string>
     <string name="whatshould">ماذا تريد أن تفعل؟</string>
     <string name="dialog_preview_video_force">فرض معاينة الفيديو</string>
@@ -204,7 +204,7 @@
     <!-- Settings Explanations -->
     <string name="setting_explanation_ask_redirection">يعرض نافذة تأكيد قبل السماح لمواقع الويب بإعادة توجيهك إلى نطاق آخر.</string>
     <string name="setting_explanation_interrupt_intercepted">يمنع المتصفح من تحميل أو تشغيل وسائط البث مباشرة على صفحة الويب بمجرد اكتشافها للتنزيل.</string>
-    <string name="setting_explanation_show_video_alert">يعرض نافذة تنبيه منبثقة تلقائية كلما تم اكتشاف فيديو قابل للتنزيل على صفحة ويب.</string>
+    <string name="setting_explanation_auto_open_results">تظهر النتائج مرة واحدة لكل صفحة عند انتهاء البحث. يمكنك فتحها مجددًا بزر التنزيل.</string>
     <string name="setting_explanation_show_action_button">يعرض زر تنزيل عائم على شاشة المتصفح عند العثور على وسائط قابلة للتنزيل.</string>
     <string name="setting_explanation_find_videos_by_url">يفحص عناوين URL لصفحات الويب مباشرة لاكتشاف روابط الفيديو والوسائط المضمنة.</string>
     <string name="setting_explanation_check_every_mp4">يراقب جميع طلبات الشبكة المرسلة بواسطة صفحات الويب لاكتشاف ملفات فيديو MP4 القابلة للتنزيل.</string>

@@ -6,10 +6,6 @@
     <data>
 
         <variable
-            name="dialogListener"
-            type="com.myAllVideoBrowser.ui.component.adapter.DownloadTabListener" />
-
-        <variable
             name="viewModel"
             type="com.myAllVideoBrowser.ui.main.home.browser.detectedVideos.VideoDetectionTabViewModel" />
     </data>
@@ -19,6 +15,8 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:background="?attr/colorSurface"
+        android:clickable="true"
+        android:focusable="true"
         tools:context=".ui.main.home.browser.detectedVideos.DetectedVideosTabFragment">
 
         <com.google.android.material.appbar.AppBarLayout
@@ -30,52 +28,23 @@
             <com.google.android.material.appbar.MaterialToolbar
                 android:id="@+id/toolbar"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-
-                <com.google.android.material.textview.MaterialTextView
-                    android:id="@+id/title"
-                    style="@style/TextAppearance.Material3.TitleLarge"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:textColor="?attr/colorOnSurface"
-                    android:focusable="true"
-                    tools:text="Videos from example.com" />
-
-            </com.google.android.material.appbar.MaterialToolbar>
+                android:layout_height="wrap_content"
+                app:navigationIcon="@drawable/arrow_back24px"
+                app:navigationContentDescription="@string/accessibility_back"
+                app:title="@string/detected_videos_title" />
 
         </com.google.android.material.appbar.AppBarLayout>
 
-        <LinearLayout
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/video_info_list"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:orientation="vertical"
-            app:layout_behavior="@string/appbar_scrolling_view_behavior">
+            android:clipToPadding="false"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="8dp"
+            android:contentDescription="@string/video_tab"
+            app:layout_behavior="@string/appbar_scrolling_view_behavior"
+            app:items="@{viewModel.detectedVideosList}" />
 
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/video_info_list"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:clipToPadding="false"
-                android:paddingHorizontal="16dp"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp"
-                android:contentDescription="@string/video_tab"
-                app:items="@{viewModel.detectedVideosList}" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/tv_cancel"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="start"
-                android:layout_margin="16dp"
-                android:onClick="@{() -> dialogListener.onCancel()}"
-                android:text="@string/dialog_download_cancel"
-                app:icon="@drawable/ic_cancel_24dp" />
-
-        </LinearLayout>
     </androidx.coordinatorlayout.widget.CoordinatorLayout>
 </layout>

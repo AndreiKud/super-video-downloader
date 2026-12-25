@@ -60,18 +60,11 @@ class DetectedVideosTabFragment : BaseFragment() {
 
         binding = FragmentDetectedVideosTabBinding.inflate(inflater, container, false).apply {
             lifecycleOwner = viewLifecycleOwner
-            val url = detectedVideosTabViewModel?.webTabModel?.tabUrlInput?.get()
-            title.text = if (!url.isNullOrEmpty()) {
-                getString(R.string.found_videos_from, url).split("?").firstOrNull()
-            } else {
-                getString(R.string.title_video)
-            }
-            
+            toolbar.setNavigationOnClickListener { parentFragmentManager.popBackStack() }
             viewModel = detectedVideosTabViewModel
             videoInfoList.layoutManager = layoutMngr
             videoInfoList.isNestedScrollingEnabled = true
             videoInfoList.adapter = adapter
-            dialogListener = candidateFormatListener
         }
 
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner) {

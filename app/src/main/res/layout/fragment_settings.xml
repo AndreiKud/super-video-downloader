@@ -461,17 +461,17 @@
                             android:paddingEnd="8dp">
 
                             <com.google.android.material.materialswitch.MaterialSwitch
-                                android:id="@+id/show_video_alert_check_box"
+                                android:id="@+id/auto_open_results_check_box"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:checked="@{viewModel.getVideoAlertState()}"
-                                android:onCheckedChanged="@{(_, isChecked) -> isChecked ? viewModel.setShowVideoAlertOn() : viewModel.setShowVideoAlertOff()}"
-                                android:text="@string/show_video_found_alert"
+                                android:checked="@{viewModel.autoOpenResults}"
+                                android:onCheckedChanged="@{(_, isChecked) -> viewModel.setAutoOpenResults(isChecked)}"
+                                android:text="@string/auto_open_results"
                                 android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
 
                             <ImageView
-                                android:id="@+id/btn_help_show_video_alert"
+                                android:id="@+id/btn_help_auto_open_results"
                                 android:layout_width="36dp"
                                 android:layout_height="36dp"
                                 android:layout_marginStart="8dp"

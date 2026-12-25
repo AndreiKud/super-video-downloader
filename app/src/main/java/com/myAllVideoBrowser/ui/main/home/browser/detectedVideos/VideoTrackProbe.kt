@@ -79,7 +79,8 @@ class VideoTrackProbe @Inject constructor(private val probe: MediaProbe) {
         return copy(
             width = track.width.coerceAtLeast(0),
             height = track.height,
-            vcodec = vcodec.knownValue() ?: track.codecs ?: track.sampleMimeType?.substringAfter('/')
+            vcodec = vcodec.knownValue() ?: track.codecs
+                ?: track.sampleMimeType?.substringAfter('/')?.removePrefix("x-vnd.on2.")
         )
     }
 

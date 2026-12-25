@@ -117,8 +117,8 @@ class SettingsViewModel @Inject constructor(
     private val _isShowVideoActionButton = MutableLiveData(true)
     val isShowVideoActionButton: LiveData<Boolean> = _isShowVideoActionButton
 
-    private val _isShowVideoAlert = MutableLiveData(true)
-    val isShowVideoAlert: LiveData<Boolean> = _isShowVideoAlert
+    private val _autoOpenResults = MutableLiveData(true)
+    val autoOpenResults: LiveData<Boolean> = _autoOpenResults
 
     private val _isCheckEveryRequestOnVideo = MutableLiveData(true)
     val isCheckEveryRequestOnVideo: LiveData<Boolean> = _isCheckEveryRequestOnVideo
@@ -147,7 +147,7 @@ class SettingsViewModel @Inject constructor(
             val interruptIntercepted = sharedPrefHelper.getIsInterruptInterceptedResources()
             val checkEveryM3u8 = sharedPrefHelper.getIsCheckEveryOnM3u8()
             val isDesktop = sharedPrefHelper.getIsDesktop()
-            val showVideoAlert = sharedPrefHelper.isShowVideoAlert()
+            val autoOpen = sharedPrefHelper.autoOpenResults()
             val showVideoAction = sharedPrefHelper.isShowActionButton()
             val checkEveryVideo = sharedPrefHelper.isCheckEveryRequestOnVideo()
             val findVideoByUrl = sharedPrefHelper.isFindVideoByUrl()
@@ -185,7 +185,7 @@ class SettingsViewModel @Inject constructor(
                 _isInterruptIntreceptedResources.value = interruptIntercepted
                 _isCheckIfEveryRequestOnM3u8.value = checkEveryM3u8
                 _isDesktopMode.value = isDesktop
-                _isShowVideoAlert.value = showVideoAlert
+                _autoOpenResults.value = autoOpen
                 _isShowVideoActionButton.value = showVideoAction
                 _isCheckEveryRequestOnVideo.value = checkEveryVideo
                 _isFindVideoByUrl.value = findVideoByUrl
@@ -372,26 +372,14 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun getVideoAlertState(): LiveData<Boolean> {
-        return isShowVideoAlert
-    }
-
     fun getVideoButtonState(): LiveData<Boolean> {
         return isShowVideoActionButton
     }
 
-    fun setShowVideoAlertOn() {
-        _isShowVideoAlert.postValue(true)
-        viewModelScope.launch(Dispatchers.IO) {
-            sharedPrefHelper.setIsShowVideoAlert(true)
-        }
-    }
-
-    fun setShowVideoAlertOff() {
-        _isShowVideoAlert.postValue(false)
-        viewModelScope.launch(Dispatchers.IO) {
-            sharedPrefHelper.setIsShowVideoAlert(false)
-        }
+    fun setAutoOpenResults(enabled: Boolean) {
+        if (_autoOpenResults.value == enabled) return
+        _autoOpenResults.value = enabled
+        sharedPrefHelper.setAutoOpenResults(enabled)
     }
 
     fun setShowVideoActionButtonOn() {

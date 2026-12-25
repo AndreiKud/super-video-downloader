@@ -19,7 +19,6 @@ import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.core.app.ShareCompat
-import androidx.fragment.app.FragmentContainerView
 import androidx.fragment.app.FragmentTransaction
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
@@ -29,7 +28,6 @@ import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.bumptech.glide.Glide
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.myAllVideoBrowser.R
 import com.myAllVideoBrowser.data.local.room.entity.HistoryItem
 import com.myAllVideoBrowser.data.local.room.entity.VideFormatEntityList
@@ -114,7 +112,6 @@ class WebTabFragment : BaseWebTabFragment() {
 
     private lateinit var webTab: WebTab
 
-    private var videoToast: Toast? = null
 
     private var canGoCounter = 0
 
@@ -262,7 +259,6 @@ class WebTabFragment : BaseWebTabFragment() {
         handleLoadPageEvent()
         handleChangeTabFocusEvent()
         handleOpenDetectedVideos()
-        handleVideoPushed()
         tabViewModel.start()
         videoDetectionTabViewModel.start()
     }
@@ -280,6 +276,7 @@ class WebTabFragment : BaseWebTabFragment() {
         super.onResume()
         workerDetectorProvider.setWorkerDetector(videoDetectionTabViewModel, true)
         onWebViewResume()
+        openResultsIfReady()
 
         activity?.onBackPressedDispatcher?.addCallback(
             viewLifecycleOwner, backPressedCallback
@@ -296,29 +293,19 @@ class WebTabFragment : BaseWebTabFragment() {
     }
 
     private fun handleOpenDetectedVideos() {
+        videoDetectionTabViewModel.autoOpenReady.observe(viewLifecycleOwner) { openResultsIfReady() }
         videoDetectionTabViewModel.showDetectedVideosEvent.observe(viewLifecycleOwner) {
             navigateToDownloads()
         }
     }
 
-    private fun handleVideoPushed() {
-        videoDetectionTabViewModel.videoPushedEvent.observe(viewLifecycleOwner) {
-            onVideoPushed()
-        }
-    }
-
-    private fun onVideoPushed() {
-        showToastVideoFound()
-
-        val isDownloadsVisible = isDetectedVideosTabFragmentVisible()
-        val isCond = !tabViewModel.isDownloadDialogShown.get() && !isDownloadsVisible
-        if (context != null && mainActivity.settingsViewModel.getVideoAlertState()
-                .get() && isCond
-        ) {
-            lifecycleScope.launch(Dispatchers.Main) {
-                showAlertVideoFound()
-            }
-        }
+    private fun openResultsIfReady() {
+        if (videoDetectionTabViewModel.autoOpenReady.value != true || !isResumed || !isVisible ||
+            mainActivity.mainViewModel.currentItem.get() != 0 ||
+            currentTabIndexProvider.getCurrentTabIndex().get() != requireArguments().getInt(TAB_INDEX_KEY) ||
+            dataBinding.customView.visibility == View.VISIBLE || mainActivity.isMenuVisible
+        ) return
+        navigateToDownloads()
     }
 
     private fun onVideoPreviewPropagate(
@@ -651,45 +638,11 @@ class WebTabFragment : BaseWebTabFragment() {
         }
     }
 
-    private fun getWebViewClientCompat(webView: WebView?): CustomWebViewClient? {
-        return try {
-            val getWebViewClientMethod = WebView::class.java.getMethod("getWebViewClient")
-            val client = getWebViewClientMethod.invoke(webView) as? CustomWebViewClient
-            client
-        } catch (e: Throwable) {
-            e.printStackTrace()
-            null
-        }
-    }
-
-    private fun showAlertVideoFound() {
-        if (!tabViewModel.isDownloadDialogShown.get()) {
-            tabViewModel.setIsDownloadDialogShown(true)
-            val client = getWebViewClientCompat(webTab.getWebView())
-
-            client?.videoAlert =
-                MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.video_found)
-            client?.videoAlert?.setOnDismissListener {
-                client.videoAlert = null
-            }
-            client?.videoAlert?.setMessage(R.string.whatshould)?.setPositiveButton(
-                R.string.view
-            ) { dialog, _ ->
-                navigateToDownloads()
-                tabViewModel.setIsDownloadDialogShown(false)
-                dialog.dismiss()
-            }?.setNeutralButton(R.string.dontshow) { dialog, _ ->
-                mainActivity.settingsViewModel.setShowVideoAlertOff()
-                tabViewModel.setIsDownloadDialogShown(false)
-                dialog.dismiss()
-            }?.setNegativeButton(R.string.all_text_cancel) { dialog, _ ->
-                tabViewModel.setIsDownloadDialogShown(false)
-                dialog.dismiss()
-            }?.show()
-        }
-    }
-
     private fun handleOnBackPress() {
+        if (mainActivity.supportFragmentManager.backStackEntryCount > 0) {
+            mainActivity.supportFragmentManager.popBackStack()
+            return
+        }
         val isBrowserRoute = mainActivity.mainViewModel.currentItem.get() == 0
         val isCurrentTabSelected =
             currentTabIndexProvider.getCurrentTabIndex().get() == requireArguments().getInt(
@@ -729,20 +682,6 @@ class WebTabFragment : BaseWebTabFragment() {
         }
     }
 
-    private fun showToastVideoFound() {
-        val context = context
-
-        if (context != null) {
-            Handler(Looper.getMainLooper()).postDelayed({
-                videoToast?.cancel()
-                videoToast = Toast.makeText(
-                    context, context.getString(R.string.video_found), Toast.LENGTH_SHORT
-                )
-                videoToast?.show()
-            }, 1)
-        }
-    }
-
     private fun destroyWebView(webView: WebView) {
         val webViewContainer: ViewGroup? = webView.parent as? ViewGroup
         webViewContainer?.removeView(webView)
@@ -751,31 +690,20 @@ class WebTabFragment : BaseWebTabFragment() {
     }
 
     private fun navigateToDownloads() {
-        try {
-            val currentFragment = this
-            val activityFragmentContainer =
-                currentFragment.activity?.findViewById<FragmentContainerView>(R.id.fragment_container_view)
-            activityFragmentContainer?.let {
-                val transaction =
-                    currentFragment.requireActivity().supportFragmentManager.beginTransaction()
-                val fragment = DetectedVideosTabFragment.newInstance()
-                fragment.detectedVideosTabViewModel = videoDetectionTabViewModel
-                fragment.candidateFormatListener = downloadListener
-                transaction.add(it.id, fragment, "DOWNLOADS_TAB")
-                transaction.addToBackStack("DOWNLOADS_TAB")
-                transaction.setTransition(FragmentTransaction.TRANSIT_FRAGMENT_OPEN)
-                transaction.commit()
-            }
-        } catch (_: ClassCastException) {
-            AppLogger.e("Can't get the fragment manager with this")
+        val manager = mainActivity.supportFragmentManager
+        if (manager.isStateSaved || manager.backStackEntryCount > 0 ||
+            manager.findFragmentById(R.id.fragment_container_view) != null
+        ) return
+        videoDetectionTabViewModel.markResultsOpened()
+        val fragment = DetectedVideosTabFragment.newInstance().apply {
+            detectedVideosTabViewModel = videoDetectionTabViewModel
+            candidateFormatListener = downloadListener
         }
-    }
-
-    private fun isDetectedVideosTabFragmentVisible(): Boolean {
-        val fragmentManager = requireActivity().supportFragmentManager
-        val fragment =
-            fragmentManager.findFragmentByTag("DOWNLOADS_TAB") as? DetectedVideosTabFragment
-        return fragment != null && fragment.isAdded && fragment.isVisible && fragment.isResumed
+        manager.beginTransaction()
+            .add(R.id.fragment_container_view, fragment, "DOWNLOADS_TAB")
+            .addToBackStack("DOWNLOADS_TAB")
+            .setTransition(FragmentTransaction.TRANSIT_FRAGMENT_OPEN)
+            .commit()
     }
 
     private val downloadListener = object : DownloadTabListener {
