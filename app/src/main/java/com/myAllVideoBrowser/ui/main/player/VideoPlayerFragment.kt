@@ -16,6 +16,7 @@ import androidx.activity.addCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.setPadding
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.ViewModelProvider
 import androidx.media3.common.C
@@ -65,6 +66,7 @@ class VideoPlayerFragment : BaseFragment() {
         const val VIDEO_VARIANT = "video_variant"
         const val VIDEO_HEIGHT = "video_height"
         const val VIDEO_FORMAT_ID = "video_format_id"
+        private const val MAX_LINEAR_SKIP_BYTES = 16L * 1024 * 1024
         private const val SEEK_INCREMENT_MS = 5_000L
         private const val PREVIOUS_ORIENTATION = "previous_orientation"
     }
@@ -172,6 +174,24 @@ class VideoPlayerFragment : BaseFragment() {
             currentBinding.videoView.setShowBuffering(SHOW_BUFFERING_WHEN_PLAYING)
 
             player?.addListener(object : Player.Listener {
+                private var resumeBeforeSeek: Long? = null
+
+                override fun onPositionDiscontinuity(
+                    oldPosition: Player.PositionInfo,
+                    newPosition: Player.PositionInfo,
+                    reason: Int
+                ) {
+                    if (reason == Player.DISCONTINUITY_REASON_SEEK && resumeBeforeSeek == null) {
+                        resumeBeforeSeek = oldPosition.positionMs.coerceAtLeast(0)
+                    }
+                }
+
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState == Player.STATE_READY || playbackState == Player.STATE_ENDED) {
+                        resumeBeforeSeek = null
+                    }
+                }
+
                 override fun onTracksChanged(tracks: Tracks) {
                     if (mime == null || (height <= 0 && formatId == null && variant == null)) return
                     val current = player ?: return
@@ -209,6 +229,19 @@ class VideoPlayerFragment : BaseFragment() {
                     val status = generateSequence<Throwable>(error) { it.cause }
                         .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
                         .firstOrNull()?.responseCode
+                    val resume = resumeBeforeSeek
+                    val current = player
+                    val item = current?.currentMediaItem
+                    if (resume != null && item != null &&
+                        (status == 416 || error.errorCode == PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)
+                    ) {
+                        // Recreate the source once so a failed range cannot poison the next read.
+                        resumeBeforeSeek = null
+                        current.setMediaItem(item, resume)
+                        current.prepare()
+                        Toast.makeText(context, R.string.seek_unavailable, Toast.LENGTH_SHORT).show()
+                        return
+                    }
                     val detail = status?.let { "HTTP $it" } ?: error.errorCodeName
                     AlertDialog.Builder(requireContext())
                         .setTitle(R.string.playback_failed)
@@ -259,6 +292,28 @@ class VideoPlayerFragment : BaseFragment() {
 
     private fun setupSeekGestures() {
         val videoView = dataBinding.videoView
+        val density = resources.displayMetrics.density
+        val standard = rawBinding is FragmentPlayerBinding
+        if (standard) {
+            videoView.findViewById<View>(androidx.media3.ui.R.id.exo_controls_background)
+                ?.setBackgroundColor(0x40000000)
+        }
+        val size = ((if (standard) 60 else 48) * density).toInt()
+        listOf(
+            androidx.media3.ui.R.id.exo_rew, androidx.media3.ui.R.id.exo_ffwd,
+            androidx.media3.ui.R.id.exo_rew_with_amount, androidx.media3.ui.R.id.exo_ffwd_with_amount
+        ).forEach { id ->
+            videoView.findViewById<View>(id)?.apply {
+                updateLayoutParams<ViewGroup.LayoutParams> {
+                    width = size
+                    height = size
+                }
+                if (!standard) setPadding((10 * density).toInt())
+            }
+        }
+        videoView.findViewById<View>(androidx.media3.ui.R.id.exo_progress)
+            ?.updateLayoutParams<ViewGroup.LayoutParams> { height = (36 * density).toInt() }
+
         val gestures = object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
 
@@ -362,6 +417,26 @@ class VideoPlayerFragment : BaseFragment() {
                 "connection", "proxy-authorization", "if-none-match", "if-modified-since")
             val properties = headers.filterKeys { it.lowercase() !in ignored }
             val client = okHttpClient.getProxyOkHttpClient().newBuilder()
+                .addInterceptor { chain ->
+                    val request = chain.request()
+                    val response = chain.proceed(request)
+                    val start = request.header("Range")?.removePrefix("bytes=")
+                        ?.takeIf { it.endsWith("-") }?.dropLast(1)?.toLongOrNull()
+                    val length = response.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
+                    if (response.code != 416 || request.method != "GET" || start == null ||
+                        start <= 0 || (length != null && start >= length)
+                    ) return@addInterceptor response
+
+                    // Some CDNs reject open-ended ranges. Media3 skips to the offset on a 200.
+                    val retry = request.newBuilder().removeHeader("If-Range")
+                    when {
+                        start <= MAX_LINEAR_SKIP_BYTES -> retry.removeHeader("Range")
+                        length != null -> retry.header("Range", "bytes=$start-${length - 1}")
+                        else -> return@addInterceptor response
+                    }
+                    response.close()
+                    chain.proceed(retry.build())
+                }
                 .addNetworkInterceptor { chain ->
                     val request = chain.request()
                     val target = request.url
