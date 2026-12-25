@@ -60,7 +60,7 @@
     <string name="instruction">こんにちは ;–) \n 動画を検出するには、ブラウザで動画に移動し、再生を押して動画が検出されるまで待ちます（5〜50秒かかる場合があります）。\n 1. 設定で広告検出の閾値を変更できます。\n 2. モバイルモードの一部のWebサイトでは動画検出が機能しません。検出されない場合はデスクトップ版サイトをご利用ください。\n それでも検出されない場合は、動画ページの「動画を再読み込み」を押すか、ページを再読み込みしてやり直してください。\n それでも解決しない場合はメールでお問い合わせください。\n\n\n 動画のダウンロード方法:\n \n 1. ダウンロードボタンを押し、表示された画面で解像度を選択します（利用可能な場合）。\n \n 2. ダウンロードボタンを押します。\n  \n \n ダウンロード完了後、アプリ内で動画を確認できます。\n</string>
     <string name="new_tab">新しいタブ</string>
     <string name="cookies_cleared">Cookieを消去しました</string>
-    <string name="download_started">動画のダウンロードが正常に開始されました！！！</string>
+    <string name="download_started">動画のダウンロードが正常に開始されました</string>
     <string name="download_open_in_app">アプリで開く</string>
     <string name="download_watch_in_app">動画を視聴</string>
     <string name="ad_blocker">広告ブロッカー</string>
@@ -151,7 +151,7 @@
     <string name="download_pending">待機中</string>
     <string name="download_downloading">ダウンロード中…</string>
     <string name="download_paused">一時停止中</string>
-    <string name="download_success">成功！！！</string>
+    <string name="download_success">成功</string>
     <string name="download_error">エラー</string>
     <string name="download_canceled">キャンセル済み</string>
     <string name="browser_tab">ブラウザ</string>

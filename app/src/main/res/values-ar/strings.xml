@@ -54,7 +54,7 @@
     <string name="instruction">"مرحبًا ;–)\nلاكتشاف الفيديو، انتقل إلى الفيديو في المتصفح، واضغط على تشغيل، ثم انتظر حتى يتم اكتشاف الفيديو (قد يستغرق ذلك من 5 إلى 50 ثانية).\n\n1. يمكنك تغيير حد اكتشاف الإعلانات في الإعدادات.\n2. لا يعمل اكتشاف الفيديو في بعض مواقع الويب في وضع الهاتف، جرّب استخدام إصدار سطح المكتب للموقع إذا لم يتم اكتشاف الفيديو في وضع الهاتف.\n   إذا لم ينجح ذلك، فحاول الضغط على إعادة تحميل الفيديوهات في صفحة الفيديو، أو أعد تحميل الصفحة وكرر المحاولة.\n   إذا لم ينجح ذلك، فأرسل إليّ بريدًا إلكترونيًا.\n\nلتنزيل الفيديو:\n\n1. اضغط على زر التنزيل، وفي الشاشة التي ستظهر اختر الدقة، إذا كانت متوفرة.\n\n2. اضغط على زر التنزيل.\n\n\nبعد تنزيل الفيديو، سيكون متاحًا داخل التطبيق. \n"</string>
     <string name="new_tab">علامة تبويب جديدة</string>
     <string name="cookies_cleared">تم مسح ملفات تعريف الارتباط</string>
-    <string name="download_started">تم بدء تنزيل الفيديو بنجاح!!!</string>
+    <string name="download_started">تم بدء تنزيل الفيديو بنجاح</string>
     <string name="download_open_in_app">فتح في التطبيق</string>
     <string name="download_watch_in_app">مشاهدة الفيديو</string>
     <string name="ad_blocker">مانع الإعلانات</string>
@@ -145,7 +145,7 @@
     <string name="download_pending">قيد الانتظار</string>
     <string name="download_downloading">جاري التنزيل…</string>
     <string name="download_paused">مؤقتًا</string>
-    <string name="download_success">تم بنجاح!!!</string>
+    <string name="download_success">تم بنجاح</string>
     <string name="download_error">خطأ</string>
     <string name="download_canceled">تم الإلغاء</string>
     <string name="browser_tab">المتصفح</string>

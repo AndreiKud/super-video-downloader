@@ -61,7 +61,7 @@
     <string name="instruction">হাই ;–) \n ভিডিও শনাক্ত করতে ব্রাউজারে ভিডিওতে যান, প্লে টিপুন এবং ভিডিও শনাক্ত না হওয়া পর্যন্ত অপেক্ষা করুন (৫–৫০ সেকেন্ড সময় লাগতে পারে) \n ১. আপনি সেটিংসে বিজ্ঞাপন শনাক্তকরণের থ্রেশহোল্ড পরিবর্তন করতে পারেন \n ২. মোবাইল মোডে কিছু ওয়েবসাইটের জন্য ভিডিও শনাক্তকরণ কাজ করে না, মোবাইল মোডে ভিডিও শনাক্ত না হলে ওয়েবসাইটের ডেস্কটপ সংস্করণ ব্যবহার করে দেখুন \n না হলে ভিডিও পৃষ্ঠায় ভিডিও রিফ্রেশ করার চেষ্টা করুন বা পৃষ্ঠা রিফ্রেশ করে পুনরাবৃত্তি করুন। \n না হলে আমাকে ইমেল করুন।\n \n\n ভিডিও ডাউনলোড করার জন্য: \n \n ১. ডাউনলোড বোতাম টিপুন, প্রদর্শিত স্ক্রিনে উপলব্ধ থাকলে রেজোলিউশন বেছে নিন \n \n ২. ডাউনলোড বোতাম টিপুন। \n  \n \n ডাউনলোড করার পর ভিডিও অ্যাপে উপলব্ধ হবে। \n</string>
     <string name="new_tab">নতুন ট্যাব</string>
     <string name="cookies_cleared">কুকিজ পরিষ্কার করা হয়েছে</string>
-    <string name="download_started">   ভিডিও ডাউনলোড সফলভাবে শুরু হয়েছে!!!   </string>
+    <string name="download_started">ভিডিও ডাউনলোড সফলভাবে শুরু হয়েছে</string>
     <string name="download_open_in_app">অ্যাপে খুলুন</string>
     <string name="download_watch_in_app">ভিডিও দেখুন</string>
     <string name="ad_blocker">বিজ্ঞাপন ব্লকার</string>
@@ -152,7 +152,7 @@
     <string name="download_pending">অপেক্ষমাণ</string>
     <string name="download_downloading">ডাউনলোড হচ্ছে…</string>
     <string name="download_paused">বিরতি দেওয়া হয়েছে</string>
-    <string name="download_success">সফল!!!</string>
+    <string name="download_success">সফল</string>
     <string name="download_error">ত্রুটি</string>
     <string name="download_canceled">বাতিল করা হয়েছে</string>
     <string name="browser_tab">ব্রাউজার</string>

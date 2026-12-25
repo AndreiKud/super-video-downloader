@@ -47,7 +47,7 @@
     <string name="help">Справка</string>
     <string name="new_tab">Новая вкладка</string>
     <string name="cookies_cleared">Куки стёрты</string>
-    <string name="download_started">Скачивание видео началось успешно!!!</string>
+    <string name="download_started">Скачивание началось</string>
     <string name="download_open_in_app">Открыть в приложении</string>
     <string name="download_watch_in_app">Смотреть видео</string>
     <string name="ad_blocker">Блокировщик рекламы</string>
@@ -143,7 +143,7 @@
     <string name="download_pending">ожиданние</string>
     <string name="download_downloading">скачивание...</string>
     <string name="download_paused">пауза</string>
-    <string name="download_success">Успех!!!</string>
+    <string name="download_success">Скачивание завершено</string>
     <string name="requested_format">Запрошенный формат: %1$s\n-f %2$s</string>
     <string name="format_unavailable">Формат недоступен. Выберите формат заново.</string>
     <string name="download_metadata_error">Данные загрузки отсутствуют или повреждены. Выберите видео заново.</string>

@@ -63,7 +63,7 @@
     <string name="instruction">Hi ;–) \n For video detecting go to video in browser, click play and waite until video detected(can take 5–50 seconds) \n 1. You can change ads detecting threshold in settings \n 2. Video Detection not working for some web sites in mobile mode, try use desktop version of web site if video not detecting in mobile mode \n If not try to press reload videos on video page or try reload page and repeat. \n If not email me.\n \n\n For Video Downloading: \n \n 1. Press Download button,in appeared screen select resolution, if available \n \n 2. Press press download button. \n  \n \n After downloading video available in app. \n</string>
     <string name="new_tab">New Tab</string>
     <string name="cookies_cleared">Cookies cleared</string>
-    <string name="download_started">   Video Download Started Successfully!!!   </string>
+    <string name="download_started">Download started</string>
     <string name="download_open_in_app">Open in App</string>
     <string name="download_watch_in_app">Watch Video</string>
     <string name="ad_blocker">Ad Blocker</string>
@@ -154,7 +154,7 @@
     <string name="download_pending">pending</string>
     <string name="download_downloading">downloading…</string>
     <string name="download_paused">paused</string>
-    <string name="download_success">Success!!!</string>
+    <string name="download_success">Download complete</string>
     <string name="requested_format">Requested format: %1$s\n-f %2$s</string>
     <string name="format_unavailable">Format unavailable. Select a format again.</string>
     <string name="download_metadata_error">Download details are missing or invalid. Select the video again.</string>

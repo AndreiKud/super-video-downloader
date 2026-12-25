@@ -56,7 +56,7 @@
     <string name="instruction">Merhaba ;–)\n\nVideo algılama için tarayıcıda videoya gidin, oynat\'a tıklayın ve video algılanana kadar bekleyin (5-50 saniye sürebilir).\n\n1. Ayarlarda reklam algılama eşiğini değiştirebilirsiniz.\n\n2. Mobil modda bazı web sitelerinde video algılama çalışmayabilir, mobil modda video algılanmıyorsa web sitesinin masaüstü sürümünü kullanmayı deneyin.\n\nYine de video sayfasında videoları yeniden yükle\'ye basın veya sayfayı yeniden yükleyip tekrarlayın.\n\nYine de sorun devam ederse bana e-posta gönderin.\n\nVideo İndirme:\n\n1. İndir düğmesine basın, açılan ekranda varsa çözünürlüğü seçin.\n\n2. İndir düğmesine basın.\n\nİndirdikten sonra video uygulamada kullanılabilir. \n</string>
     <string name="new_tab">Yeni Sekme</string>
     <string name="cookies_cleared">Çerezler temizlendi</string>
-    <string name="download_started">Video İndirme Başarıyla Başlatıldı!!!</string>
+    <string name="download_started">Video İndirme Başarıyla Başlatıldı</string>
     <string name="download_open_in_app">Uygulamada Aç</string>
     <string name="download_watch_in_app">Videoyu İzle</string>
     <string name="ad_blocker">Reklam Engelleyici</string>
@@ -143,7 +143,7 @@
     <string name="download_pending">devam ediyor</string>
     <string name="download_downloading">indiriliyor…</string>
     <string name="download_paused">durduruldu</string>
-    <string name="download_success">Başarılı!!!</string>
+    <string name="download_success">Başarılı</string>
     <string name="download_error">Hata</string>
     <string name="download_canceled">İptal Edildi</string>
     <string name="browser_tab">Tarayıcı</string>

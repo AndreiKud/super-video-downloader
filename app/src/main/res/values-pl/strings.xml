@@ -92,7 +92,7 @@
     <string name="current_proxy_chain">Aktualny łańcuch proxy</string>
     <string name="add_http_proxy">Dodaj serwer proxy http</string>
     <string name="loading_image_view">Ładowanie widoku obrazu</string>
-    <string name="download_started">Pobieranie wideo rozpoczęło się pomyślnie!!!</string>
+    <string name="download_started">Pobieranie wideo rozpoczęło się pomyślnie</string>
     <string name="auto_open_results">Automatycznie otwieraj listę znalezionych filmów</string>
     <string name="show_action_button">Pokaż przycisk pobierania wideo</string>
     <string name="browser_s_icon">Ikona przeglądarki</string>
@@ -149,7 +149,7 @@
     <string name="can_be_turned_off">Można wyłączyć w ustawieniach proxy</string>
     <string name="download_downloading">Pobieranie…</string>
     <string name="download_paused">Zatrzymano</string>
-    <string name="download_success">Sukces!!!</string>
+    <string name="download_success">Sukces</string>
     <string name="browser_tab">Przeglądarka</string>
     <string name="download_pending">Oczekiwanie</string>
     <string name="queue_downloads_size">Rozmiar kolejki pobierania:</string>

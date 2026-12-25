@@ -53,7 +53,7 @@
     <string name="instruction">안녕하세요! \n 비디오 감지를 위해 브라우저에서 비디오로 이동하여 재생 버튼을 누르고 감지될 때까지 기다려 주세요(5~50초 정도 소요될 수 있습니다). \n 1. 설정에서 광고 감지 임계값을 변경할 수 있습니다. \n 2. 모바일 모드에서 일부 웹사이트의 비디오 감지가 작동하지 않을 수 있습니다. 감지가 안 된다면 데스크톱 버전으로 전환해 보세요. \n 그래도 안 된다면 비디오 페이지에서 새로고침을 누르거나 페이지를 새로고침한 뒤 다시 시도하세요. \n 해결되지 않으면 이메일을 보내주세요.\n \n\n 비디오 다운로드 방법: \n \n 1. 다운로드 버튼을 누르고 나타나는 화면에서 해상도를 선택하세요(사용 가능한 경우). \n \n 2. 다운로드 버튼을 누르세요. \n \n \n 다운로드 완료 후 앱에서 비디오를 확인할 수 있습니다. \n</string>
     <string name="new_tab">새 탭</string>
     <string name="cookies_cleared">쿠키가 삭제되었습니다</string>
-    <string name="download_started">비디오 다운로드를 시작했습니다!</string>
+    <string name="download_started">비디오 다운로드를 시작했습니다</string>
     <string name="download_open_in_app">앱에서 열기</string>
     <string name="download_watch_in_app">비디오 시청</string>
     <string name="ad_blocker">광고 차단기</string>
@@ -145,7 +145,7 @@
     <string name="download_pending">대기 중</string>
     <string name="download_downloading">다운로드 중…</string>
     <string name="download_paused">일시 정지됨</string>
-    <string name="download_success">성공!!!</string>
+    <string name="download_success">성공</string>
     <string name="download_error">오류</string>
     <string name="download_canceled">취소됨</string>
     <string name="browser_tab">브라우저</string>

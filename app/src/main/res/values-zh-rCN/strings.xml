@@ -38,7 +38,7 @@
     <string name="help">帮助</string>
     <string name="new_tab">新标签</string>
     <string name="cookies_cleared">Cookies 已清除</string>
-    <string name="download_started">已开始下载视频！！！</string>
+    <string name="download_started">已开始下载视频</string>
     <string name="download_open_in_app">在应用内打开</string>
     <string name="download_watch_in_app">观看视频</string>
     <string name="ad_blocker">广告拦截器</string>
@@ -145,7 +145,7 @@
     <string name="download_pending">待下载</string>
     <string name="download_downloading">下载中…</string>
     <string name="download_paused">已暂停</string>
-    <string name="download_success">成功!!!</string>
+    <string name="download_success">成功</string>
     <string name="download_error">错误</string>
     <string name="download_canceled">已取消</string>
     <string name="browser_tab">浏览器</string>

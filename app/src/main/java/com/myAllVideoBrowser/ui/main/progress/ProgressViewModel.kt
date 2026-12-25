@@ -9,8 +9,6 @@ import com.myAllVideoBrowser.data.local.room.entity.VideoInfo
 import com.myAllVideoBrowser.data.repository.ProgressRepository
 import com.myAllVideoBrowser.ui.main.base.BaseViewModel
 import com.myAllVideoBrowser.util.ContextUtils
-import com.myAllVideoBrowser.util.SharedPrefHelper
-import com.myAllVideoBrowser.util.SingleLiveEvent
 import com.myAllVideoBrowser.util.downloaders.SystemDownloadManager
 import com.myAllVideoBrowser.util.downloaders.generic_downloader.models.VideoTaskState
 import io.reactivex.rxjava3.disposables.CompositeDisposable
@@ -27,14 +25,10 @@ import javax.inject.Inject
 
 class ProgressViewModel @Inject constructor(
     private val progressRepository: ProgressRepository,
-    private val systemDownloadManager: SystemDownloadManager,
-    private val sharedPrefHelper: SharedPrefHelper
+    private val systemDownloadManager: SystemDownloadManager
 ) : BaseViewModel() {
     @VisibleForTesting
     internal val compositeDisposable: CompositeDisposable = CompositeDisposable()
-
-    val downloadSuccessEvent = SingleLiveEvent<Unit>()
-    private var lastProcessedSuccessId: Long = -1L
 
     private val _progressInfos = MutableStateFlow<List<ProgressInfo>>(emptyList())
     val progressInfos: StateFlow<List<ProgressInfo>> = _progressInfos.asStateFlow()
@@ -156,19 +150,6 @@ class ProgressViewModel @Inject constructor(
                 progressRepository.getProgressInfos()
                     .asFlow()
                     .collect { progressInfoList ->
-                        progressInfoList.find { it.downloadStatus == VideoTaskState.SUCCESS }?.let { successInfo ->
-                            if (successInfo.downloadId != lastProcessedSuccessId) {
-                                lastProcessedSuccessId = successInfo.downloadId
-                                val lastShown = sharedPrefHelper.getLastSupportDialogShownTime()
-                                val currentTime = System.currentTimeMillis()
-                                val threeDaysInMillis = 3L * 24 * 60 * 60 * 1000 // 3 days
-                                if (currentTime - lastShown >= threeDaysInMillis || lastShown == 0L) {
-                                    sharedPrefHelper.setLastSupportDialogShownTime(currentTime)
-                                    downloadSuccessEvent.call()
-                                }
-                            }
-                        }
-
                         val filtered = progressInfoList
                             .filter { info -> info.downloadStatus != VideoTaskState.SUCCESS }
                             .sortedBy { it.id }

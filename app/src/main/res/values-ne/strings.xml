@@ -61,7 +61,7 @@
     <string name="instruction">नमस्ते ;–) \n भिडियो पत्ता लगाउनको लागि ब्राउजरमा भिडियोमा जानुहोस्, प्ले थिच्नुहोस् र भिडियो पत्ता नलागेसम्म पर्खनुहोस्(5–50 सेकेन्ड लाग्न सक्छ) \n 1. तपाईं सेटिङमा विज्ञापन पत्ता लगाउने थ्रेसहोल्ड परिवर्तन गर्न सक्नुहुन्छ \n 2. मोबाइल मोडमा केही वेबसाइटहरूको लागि भिडियो पत्ता लगाउने काम गर्दैन, यदि मोबाइल मोडमा भिडियो पत्ता लागेन भने वेबसाइटको डेस्कटप संस्करण प्रयोग गरेर हेर्नुहोस् \n यदि नभएमा भिडियो पृष्ठमा भिडियो पुनः लोड गर्ने प्रयास गर्नुहोस् वा पृष्ठ पुनः लोड गरेर दोहोर्याउनुहोस्। \n यदि अझै नभएमा मलाई इमेल गर्नुहोस्।\n \n\n भिडियो डाउनलोड गर्नको लागि: \n \n 1. डाउनलोड बटन थिच्नुहोस्, देखा परेको स्क्रिनमा उपलब्ध भए रिजोल्युसन छान्नुहोस् \n \n 2. डाउनलोड बटन थिच्नुहोस्। \n  \n \n डाउनलोड पछि भिडियो एपमा उपलब्ध हुन्छ। \n</string>
     <string name="new_tab">नयाँ ट्याब</string>
     <string name="cookies_cleared">कुकीहरू खाली गरियो</string>
-    <string name="download_started">   भिडियो डाउनलोड सफलतापूर्वक सुरु भयो!!!   </string>
+    <string name="download_started">भिडियो डाउनलोड सफलतापूर्वक सुरु भयो</string>
     <string name="download_open_in_app">एपमा खोल्नुहोस्</string>
     <string name="download_watch_in_app">भिडियो हेर्नुहोस्</string>
     <string name="ad_blocker">विज्ञापन अवरोधक</string>
@@ -152,7 +152,7 @@
     <string name="download_pending">डाउनलोड पेन्डिङ</string>
     <string name="download_downloading">डाउनलोड हुँदै…</string>
     <string name="download_paused">डाउनलोड पज गरियो</string>
-    <string name="download_success">डाउनलोड सफल भयो!!!</string>
+    <string name="download_success">डाउनलोड सफल भयो</string>
     <string name="download_error">डाउनलोड त्रुटि</string>
     <string name="download_canceled">डाउनलोड रद्द गरियो</string>
     <string name="browser_tab">ब्राउजर ट्याब</string>

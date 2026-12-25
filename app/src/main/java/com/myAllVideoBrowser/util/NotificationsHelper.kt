@@ -19,6 +19,7 @@ import javax.inject.Singleton
 @Singleton
 class NotificationsHelper(private val context: Context) {
     companion object {
+        private const val STATUS_CHANNEL_ID = "download_status"
         const val NOTIFICATION_CHANNEL_ID = "NOTIFICATION_CHANNEL_ID_ALL_DOWNLOADER"
     }
 
@@ -32,9 +33,11 @@ class NotificationsHelper(private val context: Context) {
     fun createNotificationBuilder(task: VideoTaskItem): Pair<Int, NotificationCompat.Builder> {
         val taskPercent = if (task.percentFromBytes == 0F) task.percent else task.percentFromBytes
 
+        val error = task.taskState == VideoTaskState.ERROR || task.taskState == VideoTaskState.ENOSPC
         val builder = NotificationCompat.Builder(
-            context, NOTIFICATION_CHANNEL_ID
+            context, if (error) NOTIFICATION_CHANNEL_ID else STATUS_CHANNEL_ID
         ).setOnlyAlertOnce(true)
+        if (!error) builder.setSilent(true).setPriority(NotificationCompat.PRIORITY_LOW)
 
         builder.setContentTitle(File(task.fileName).name).setContentText(task.lineInfo)
             .setSmallIcon(android.R.drawable.stat_sys_download).setOngoing(false)
@@ -82,7 +85,8 @@ class NotificationsHelper(private val context: Context) {
                 val actionWatchIntent = notificationIntentWatch(task.fileName)
 
                 builder.setContentIntent(actionWatchIntent)
-                builder.setSubText(context.resources.getString(R.string.download_success))
+                builder.setSubText(null)
+                    .setContentText(context.getString(R.string.download_success))
                     .setProgress(0, 0, false)
                 builder.setOngoing(false).setSmallIcon(android.R.drawable.stat_sys_download_done)
                 builder.addAction(actionOpenInApp).addAction(actionWatch)
@@ -250,8 +254,11 @@ class NotificationsHelper(private val context: Context) {
 
             channel.description =
                 context.getString(R.string.app_download_channel_description)
-            // Add the channel
             notificationManager.createNotificationChannel(channel)
+            // Existing high-importance channels cannot be downgraded after installation.
+            notificationManager.createNotificationChannel(NotificationChannel(
+                STATUS_CHANNEL_ID, context.getString(R.string.title_progress), NotificationManager.IMPORTANCE_LOW
+            ))
         }
     }
 }

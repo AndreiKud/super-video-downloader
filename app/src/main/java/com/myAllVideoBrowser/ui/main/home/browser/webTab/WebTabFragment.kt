@@ -347,12 +347,6 @@ class WebTabFragment : BaseWebTabFragment() {
         )
 
         mainActivity.mainViewModel.downloadVideoEvent.value = info
-
-        context?.let {
-            Toast.makeText(
-                it, it.getString(R.string.download_started), Toast.LENGTH_SHORT
-            ).show()
-        }
     }
 
     private fun recreateWebView(savedInstanceState: Bundle?) {

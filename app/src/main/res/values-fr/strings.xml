@@ -52,7 +52,7 @@
     <string name="instruction">Salut 😉\nPour détecter une vidéo, ouvrez la vidéo dans le navigateur, lancez la lecture et attendez qu’elle soit détectée (cela peut prendre 5 à 50 secondes)\n1. Vous pouvez modifier le seuil de détection des publicités dans les paramètres\n2. La détection peut ne pas fonctionner sur certains sites en mode mobile : essayez alors la version bureau du site\nSi cela ne fonctionne toujours pas, essayez d’actualiser les vidéos sur la page ou rechargez la page et recommencez.\nSinon, contactez-moi par e-mail.\n\n\nPour télécharger une vidéo :\n\n1. Appuyez sur le bouton de téléchargement, puis choisissez la résolution si disponible.\n\n2. Appuyez sur le bouton de téléchargement.\n\n\nUne fois téléchargée, la vidéo sera disponible dans l’application. \n</string>
     <string name="new_tab">Nouvel onglet</string>
     <string name="cookies_cleared">Cookies effacés</string>
-    <string name="download_started">Téléchargement de la vidéo démarré avec succès !</string>
+    <string name="download_started">Téléchargement de la vidéo démarré avec succès</string>
     <string name="download_open_in_app">Ouvrir dans l’application</string>
     <string name="download_watch_in_app">Voir la vidéo</string>
     <string name="ad_blocker">Bloqueur de publicités</string>
@@ -143,7 +143,7 @@
     <string name="download_pending">en attente</string>
     <string name="download_downloading">téléchargement…</string>
     <string name="download_paused">Pause</string>
-    <string name="download_success">Succès !</string>
+    <string name="download_success">Succès</string>
     <string name="download_error">Erreur</string>
     <string name="download_canceled">Annulé</string>
     <string name="browser_tab">Navigateur</string>

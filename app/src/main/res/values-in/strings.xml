@@ -56,7 +56,7 @@
     <string name="ok">OK</string>
     <string name="new_tab">Tab Baru</string>
     <string name="cookies_cleared">Cookie dihapus</string>
-    <string name="download_started">Pengunduhan Video Berhasil Dimulai!!!</string>
+    <string name="download_started">Pengunduhan Video Berhasil Dimulai</string>
     <string name="download_open_in_app">Buka di Aplikasi</string>
     <string name="download_watch_in_app">Tonton Video</string>
     <string name="ad_blocker">Pemblokir Iklan</string>
@@ -145,7 +145,7 @@
     <string name="download_pending">menunggu</string>
     <string name="download_downloading">mengunduh…</string>
     <string name="download_paused">dijeda</string>
-    <string name="download_success">Berhasil!!!</string>
+    <string name="download_success">Berhasil</string>
     <string name="download_error">Kesalahan</string>
     <string name="download_canceled">Dibatalkan</string>
     <string name="browser_tab">Peramban</string>
