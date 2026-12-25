@@ -318,7 +318,7 @@ class WebTabFragment : BaseWebTabFragment() {
             sameSite || !it.equals("Cookie", true) && !it.equals("Authorization", true)
         }
         startActivity(Intent(requireContext(), VideoPlayerActivity::class.java).apply {
-            putExtra(VideoPlayerFragment.VIDEO_NAME, videoInfo.title)
+            putExtra(VideoPlayerFragment.VIDEO_NAME, getString(R.string.preview_title))
             putExtra(VideoPlayerFragment.VIDEO_URL, source)
             // Signed CDN URLs often have no extension from which Media3 could infer the protocol.
             if (selected.useDashManifest) {

@@ -168,7 +168,8 @@
     <string name="show_stream_url">%1$s…</string>
     <string name="download_incomplete_media">The file is incomplete or contains no readable media.</string>
     <string name="seek_unavailable">Cannot seek here. Resuming playback.</string>
-    <string name="detected_videos_title">Found videos</string>
+    <string name="detected_videos_title">Media content</string>
+    <string name="preview_title">Preview</string>
     <string name="download_error">Error</string>
     <string name="download_canceled">Canceled</string>
     <string name="browser_tab">Browser</string>
