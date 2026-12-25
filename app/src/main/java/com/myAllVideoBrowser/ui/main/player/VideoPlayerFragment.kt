@@ -66,7 +66,6 @@ class VideoPlayerFragment : BaseFragment() {
         const val VIDEO_VARIANT = "video_variant"
         const val VIDEO_HEIGHT = "video_height"
         const val VIDEO_FORMAT_ID = "video_format_id"
-        private const val MAX_LINEAR_SKIP_BYTES = 16L * 1024 * 1024
         private const val SEEK_INCREMENT_MS = 5_000L
         private const val PREVIOUS_ORIENTATION = "previous_orientation"
     }
@@ -273,6 +272,7 @@ class VideoPlayerFragment : BaseFragment() {
         super.onViewCreated(view, savedInstanceState)
         applyPlayerInsets()
         setupSeekGestures()
+        dataBinding.videoView.showController()
         dataBinding.videoView.setFullscreenButtonClickListener(::applyFullscreen)
         if (savedInstanceState?.containsKey(PREVIOUS_ORIENTATION) == true) {
             previousOrientation = savedInstanceState.getInt(PREVIOUS_ORIENTATION)
@@ -417,26 +417,7 @@ class VideoPlayerFragment : BaseFragment() {
                 "connection", "proxy-authorization", "if-none-match", "if-modified-since")
             val properties = headers.filterKeys { it.lowercase() !in ignored }
             val client = okHttpClient.getProxyOkHttpClient().newBuilder()
-                .addInterceptor { chain ->
-                    val request = chain.request()
-                    val response = chain.proceed(request)
-                    val start = request.header("Range")?.removePrefix("bytes=")
-                        ?.takeIf { it.endsWith("-") }?.dropLast(1)?.toLongOrNull()
-                    val length = response.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
-                    if (response.code != 416 || request.method != "GET" || start == null ||
-                        start <= 0 || (length != null && start >= length)
-                    ) return@addInterceptor response
-
-                    // Some CDNs reject open-ended ranges. Media3 skips to the offset on a 200.
-                    val retry = request.newBuilder().removeHeader("If-Range")
-                    when {
-                        start <= MAX_LINEAR_SKIP_BYTES -> retry.removeHeader("Range")
-                        length != null -> retry.header("Range", "bytes=$start-${length - 1}")
-                        else -> return@addInterceptor response
-                    }
-                    response.close()
-                    chain.proceed(retry.build())
-                }
+                .addInterceptor(PlaybackRangeInterceptor())
                 .addNetworkInterceptor { chain ->
                     val request = chain.request()
                     val target = request.url

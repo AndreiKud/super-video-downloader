@@ -26,6 +26,7 @@
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent"
+            app:auto_show="false"
             app:show_timeout="3000"
             app:touch_target_height="36dp"
             app:use_controller="true" />
